@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, ExternalLink, X } from "lucide-react";
-import { bscScanTxUrl } from "@/lib/bscTestnetAssets";
+import { BNB_TESTNET_FAUCET_URL, bscScanTxUrl } from "@/lib/bscTestnetAssets";
 import {
   VaultHeader,
   type WorkspaceSection,
@@ -570,9 +570,23 @@ export default function VaultDashboardPage() {
         {/* Error Banner (Dismissible Coral) */}
         {vault.errorMessage && (
           <div className="flex items-start justify-between gap-3 rounded-2xl border border-[#E5484D]/35 bg-[#E5484D]/10 px-4 py-3 text-xs text-[#FCA5A5]">
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#E5484D]" />
-              <span>{vault.errorMessage}</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#E5484D]" />
+                <span>{vault.errorMessage}</span>
+              </div>
+              {(vault.errorMessage.toLowerCase().includes("tbnb") ||
+                vault.errorMessage.toLowerCase().includes("gas")) && (
+                <a
+                  href={BNB_TESTNET_FAUCET_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#E5484D]/45 bg-[#E5484D]/15 px-2.5 py-0.5 font-medium text-[#FEE2E2] transition-colors hover:bg-[#E5484D]/25"
+                >
+                  <span>Get free tBNB (BSC Testnet Faucet)</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
             </div>
             <button
               type="button"
@@ -619,15 +633,23 @@ export default function VaultDashboardPage() {
         {/* Strategy Detail View (opened from Home, Strategies, or Build) */}
         {selectedStrategy ? (
           (() => {
+            const slotMatch = /^onchain-slot-(\d+)$/.exec(selectedStrategy.id);
+            const parsedSlotId = slotMatch ? Number(slotMatch[1]) : undefined;
             const matchedSaved = savedStrategies.find(
               (s) =>
                 s.id === selectedStrategy.id ||
+                (parsedSlotId !== undefined && s.slotId === parsedSlotId) ||
                 s.name.toLowerCase() === selectedStrategy.name.toLowerCase()
             );
             const deployedSlotId =
               typeof matchedSaved?.slotId === "number"
                 ? matchedSaved.slotId
-                : undefined;
+                : parsedSlotId !== undefined &&
+                    vault.strategyPositions.some(
+                      (p) => p.active && p.strategyId === parsedSlotId
+                    )
+                  ? parsedSlotId
+                  : undefined;
             const allocatedInStrategyUsd =
               deployedSlotId !== undefined
                 ? (vault.strategyPositions.find(
@@ -642,6 +664,8 @@ export default function VaultDashboardPage() {
                 totalVaultUsd={vault.totalVaultUsd}
                 deployedSlotId={deployedSlotId}
                 allocatedInStrategyUsd={allocatedInStrategyUsd}
+                hasDecryptedSession={vault.hasDecryptedSession}
+                onDecryptBalances={vault.decryptVaultBalances}
                 onBack={() => {
                   setSelectedStrategy(null);
                   setActiveSection(returnSection);
@@ -668,6 +692,7 @@ export default function VaultDashboardPage() {
                 isConnected={vault.isConnected}
                 bscTestnetBalances={vault.bscTestnetBalances}
                 onchainHandles={vault.onchainHandles}
+                hasDecryptedSession={vault.hasDecryptedSession}
                 hasMinted={vault.hasMinted}
                 hasWrapped={vault.hasWrapped}
                 hasSavedStrategy={vault.hasSavedStrategy}
@@ -733,6 +758,7 @@ export default function VaultDashboardPage() {
                 lastRebalanceAt={vault.lastRebalanceAt}
                 vaultSummary={vault.vaultSummary}
                 onchainHandles={vault.onchainHandles}
+                hasDecryptedSession={vault.hasDecryptedSession}
                 savedStrategies={savedStrategies}
                 activeStrategyId={activeStrategyId}
                 busyAction={vault.busyAction}
@@ -855,6 +881,8 @@ export default function VaultDashboardPage() {
         isConnected={vault.isConnected}
         isVaultOperator={vault.isVaultOperator}
         onchainHandles={vault.onchainHandles}
+        hasDecryptedSession={vault.hasDecryptedSession}
+        onDecryptBalances={vault.decryptVaultBalances}
         bscTestnetBalances={vault.bscTestnetBalances}
         lastTxHash={vault.lastTxHash}
         buckets={vault.buckets}

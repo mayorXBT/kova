@@ -138,6 +138,7 @@ export interface OnchainStrategyPosition {
   autoRebalanceEnabled: boolean;
   allocatedHandle: Hex | null;
   allocatedUsd: number;
+  buckets?: [number, number, number];
 }
 
 const DEFAULT_SPLIT_WEIGHTS: SplitWeights = {
@@ -233,7 +234,13 @@ function formatTxError(err: unknown, fallback: string): string {
   ) {
     return "Transaction signature rejected in wallet.";
   }
-  if (lower.includes("insufficient funds")) {
+  if (
+    lower.includes("insufficient funds") ||
+    lower.includes("exceeds the balance of the account") ||
+    lower.includes("gas * gas fee + value") ||
+    lower.includes("not enough funds") ||
+    lower.includes("insufficient balance")
+  ) {
     return "Insufficient tBNB on BSC Testnet to cover gas or swap value.";
   }
   if (lower.includes("splitnotconfigured")) {
@@ -729,6 +736,11 @@ export function useKovaVault() {
   const [strategyBalances, setStrategyBalances] = useState<
     Record<number, number>
   >({});
+  const [strategyBucketBalances, setStrategyBucketBalances] = useState<
+    Record<number, [number, number, number]>
+  >({});
+  const [hasDecryptedSession, setHasDecryptedSession] =
+    useState<boolean>(false);
   const [buckets, setBuckets] = useState<DecryptedBucketBalances>({
     ...EMPTY_BUCKETS,
   });
@@ -758,6 +770,8 @@ export function useKovaVault() {
       setCUsdcBalance(0);
       setUnallocatedCash(0);
       setStrategyBalances({});
+      setStrategyBucketBalances({});
+      setHasDecryptedSession(false);
       setBuckets({ ...EMPTY_BUCKETS });
       setSplitWeights({ ...DEFAULT_SPLIT_WEIGHTS });
       setDriftThresholdBps(500);
@@ -778,6 +792,8 @@ export function useKovaVault() {
     setCUsdcBalance(storedLedger?.cUsdcBalance ?? 0);
     setUnallocatedCash(storedLedger?.unallocatedCash ?? 0);
     setStrategyBalances(storedLedger?.strategyBalances ?? {});
+    setStrategyBucketBalances({});
+    setHasDecryptedSession(false);
     setBuckets(storedLedger?.buckets ?? { ...EMPTY_BUCKETS });
     setSplitWeights(storedLedger?.splitWeights ?? { ...DEFAULT_SPLIT_WEIGHTS });
     setDriftThresholdBps(storedLedger?.driftThresholdBps ?? 500);
@@ -997,8 +1013,9 @@ export function useKovaVault() {
     return rawStrategySlots.map((slot) => ({
       ...slot,
       allocatedUsd: round2(strategyBalances[slot.strategyId] ?? 0),
+      buckets: strategyBucketBalances[slot.strategyId],
     }));
-  }, [rawStrategySlots, strategyBalances]);
+  }, [rawStrategySlots, strategyBalances, strategyBucketBalances]);
 
   const totalStrategyAllocated = useMemo(() => {
     if (rawStrategySlots.length > 0) {
@@ -2255,8 +2272,10 @@ export function useKovaVault() {
 
         setStatusMessage(
           enabled
-            ? `Confirmed: Spend-Only-Profits enabled with encrypted $${floorUsd.toLocaleString()} floor.`
-            : "Confirmed: Spend-Only-Profits disabled on-chain."
+            ? `Confirmed: principal floor updated to $${floorUsd.toLocaleString()} (Spend-Only-Profits enabled).`
+            : floorUsd > 0
+              ? `Confirmed: principal floor updated to $${floorUsd.toLocaleString()} (Spend-Only-Profits guard is off).`
+              : "Confirmed: Spend-Only-Profits disabled on-chain."
         );
         return { ok: true, hash };
       } catch (err) {
@@ -2749,12 +2768,46 @@ export function useKovaVault() {
         }
       }
 
+      // Fetch encrypted per-strategy bucket handles (b0, b1, b2) so decrypted weights reflect real slot splits
+      const slotBucketHandles: Record<
+        number,
+        [Hex | null, Hex | null, Hex | null]
+      > = {};
+      if (publicClient) {
+        const activeSlots = rawStrategySlots.filter((s) => s.active);
+        const bucketResults = await Promise.allSettled(
+          activeSlots.map((slot) =>
+            publicClient.readContract({
+              address: CONTRACT_ADDRESSES.kovaVault,
+              abi: KOVA_VAULT_ABI,
+              functionName: "getStrategyBuckets",
+              args: [address, slot.strategyId],
+            })
+          )
+        );
+        activeSlots.forEach((slot, idx) => {
+          const settled = bucketResults[idx];
+          if (settled.status === "fulfilled" && Array.isArray(settled.value)) {
+            const tuple = settled.value as readonly [Hex, Hex, Hex];
+            const h0 = normalizeHandle(tuple[0]);
+            const h1 = normalizeHandle(tuple[1]);
+            const h2 = normalizeHandle(tuple[2]);
+            slotBucketHandles[slot.strategyId] = [h0, h1, h2];
+            pushUniquePair(auxPairs, h0, CONTRACT_ADDRESSES.kovaVault);
+            pushUniquePair(auxPairs, h1, CONTRACT_ADDRESSES.kovaVault);
+            pushUniquePair(auxPairs, h2, CONTRACT_ADDRESSES.kovaVault);
+          }
+        });
+      }
+
       const allPairs = [...primaryPairs, ...auxPairs];
       if (allPairs.length === 0) {
         setCUsdcBalance(0);
         setUnallocatedCash(0);
         setBuckets({ ...EMPTY_BUCKETS });
         setStrategyBalances({});
+        setStrategyBucketBalances({});
+        setHasDecryptedSession(true);
         patchDecryptedLedger(address, {
           cUsdcBalance: 0,
           unallocatedCash: 0,
@@ -2801,17 +2854,42 @@ export function useKovaVault() {
       };
 
       const nextStrategyBalances: Record<number, number> = {};
+      const nextStrategyBucketBalances: Record<
+        number,
+        [number, number, number]
+      > = {};
       for (const slot of rawStrategySlots) {
         if (!slot.active) continue;
         const rawAlloc = lookupDecryptedValue(decoded, slot.allocatedHandle);
         nextStrategyBalances[slot.strategyId] =
           rawAlloc !== undefined ? formatSafeNumber(rawAlloc, 6) : 0;
+
+        const bucketHandles = slotBucketHandles[slot.strategyId];
+        if (bucketHandles) {
+          const b0 = formatSafeNumber(
+            lookupDecryptedValue(decoded, bucketHandles[0]),
+            6
+          );
+          const b1 = formatSafeNumber(
+            lookupDecryptedValue(decoded, bucketHandles[1]),
+            6
+          );
+          const b2 = formatSafeNumber(
+            lookupDecryptedValue(decoded, bucketHandles[2]),
+            6
+          );
+          if (b0 + b1 + b2 > 0) {
+            nextStrategyBucketBalances[slot.strategyId] = [b0, b1, b2];
+          }
+        }
       }
 
       setCUsdcBalance(nextCUsdc);
       setUnallocatedCash(nextUnallocatedCash);
       setBuckets(nextBuckets);
       setStrategyBalances(nextStrategyBalances);
+      setStrategyBucketBalances(nextStrategyBucketBalances);
+      setHasDecryptedSession(true);
 
       const ledgerPatch: Parameters<typeof patchDecryptedLedger>[1] = {
         cUsdcBalance: nextCUsdc,
@@ -2900,6 +2978,7 @@ export function useKovaVault() {
     auxiliaryHandles,
     isConnected,
     onchainHandles,
+    publicClient,
     rawAutoPaySlots,
     rawStrategySlots,
     zama,
@@ -3030,6 +3109,7 @@ export function useKovaVault() {
     totalStrategyAllocated,
     strategyPositions,
     strategyBalances,
+    hasDecryptedSession,
     buckets,
     totalVaultUsd,
     milestones,

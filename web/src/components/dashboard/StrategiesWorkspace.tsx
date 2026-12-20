@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Clock,
   ExternalLink,
+  KeyRound,
   Layers,
   Lock,
   Plus,
@@ -69,6 +70,7 @@ interface StrategiesWorkspaceProps {
   lastRebalanceAt: number | null;
   vaultSummary: OnchainVaultSummary | null;
   onchainHandles: OnchainVaultHandles;
+  hasDecryptedSession?: boolean;
   savedStrategies: SavedUserStrategy[];
   activeStrategyId: string | null;
   busyAction: string | null;
@@ -94,6 +96,7 @@ interface UnifiedStrategyCard {
   slotId: number | null;
   name: string;
   assets: StrategyAssetItem[];
+  weightsEncrypted?: boolean;
   allocatedUsd: number;
   allocatedHandle: Hex | null;
   isOnchainActive: boolean;
@@ -135,26 +138,20 @@ function formatRelativeTime(unixSec: number | null): string {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
-function buildFallbackAssets(splitWeights: SplitWeights): StrategyAssetItem[] {
+function buildAssetsFromDecryptedBuckets(
+  buckets?: [number, number, number]
+): StrategyAssetItem[] {
+  if (!buckets) return [];
+  const total = buckets[0] + buckets[1] + buckets[2];
+  if (total <= 0) return [];
+  const symbols: CryptoAssetSymbol[] = ["cUSDC", "BNB", "USDC"];
+  const raw = buckets.map((b) => Math.round((b / total) * 10_000));
   const items: StrategyAssetItem[] = [];
-  if (splitWeights.savings > 0) {
-    items.push({
-      symbol: "cUSDC" as CryptoAssetSymbol,
-      weightBps: splitWeights.savings * 100,
-    });
-  }
-  if (splitWeights.investments > 0) {
-    items.push({
-      symbol: "BNB" as CryptoAssetSymbol,
-      weightBps: splitWeights.investments * 100,
-    });
-  }
-  if (splitWeights.spending > 0) {
-    items.push({
-      symbol: "USDC" as CryptoAssetSymbol,
-      weightBps: splitWeights.spending * 100,
-    });
-  }
+  raw.forEach((weightBps, idx) => {
+    if (weightBps > 0) {
+      items.push({ symbol: symbols[idx], weightBps });
+    }
+  });
   return items;
 }
 
@@ -170,6 +167,7 @@ export function StrategiesWorkspace({
   permissionlessAutomation,
   lastRebalanceAt,
   onchainHandles,
+  hasDecryptedSession = false,
   savedStrategies,
   busyAction,
   onDecryptBalances,
@@ -311,16 +309,17 @@ export function StrategiesWorkspace({
       });
     }
 
-    const fallbackAssets = buildFallbackAssets(splitWeights);
     for (const pos of strategyPositions) {
       if (!pos.active || coveredSlots.has(pos.strategyId)) continue;
       if (hiddenSlots.includes(pos.strategyId) && pos.allocatedUsd <= 0) continue;
       const isFunded = pos.allocatedUsd > 0 || Boolean(pos.allocatedHandle);
+      const decryptedAssets = buildAssetsFromDecryptedBuckets(pos.buckets);
+      const hasRealWeights = decryptedAssets.length > 0;
       const synthesized: SavedUserStrategy = {
         id: `onchain-slot-${pos.strategyId}`,
         slotId: pos.strategyId,
         name: `On-Chain Strategy #${pos.strategyId + 1}`,
-        assets: fallbackAssets,
+        assets: hasRealWeights ? decryptedAssets : [],
         weightingMode: "custom",
         cadence: "daily",
         driftBps: driftThresholdBps,
@@ -332,7 +331,8 @@ export function StrategiesWorkspace({
         key: synthesized.id,
         slotId: pos.strategyId,
         name: synthesized.name,
-        assets: fallbackAssets,
+        assets: synthesized.assets,
+        weightsEncrypted: !hasRealWeights,
         allocatedUsd: pos.allocatedUsd,
         allocatedHandle: pos.allocatedHandle,
         isOnchainActive: true,
@@ -357,7 +357,6 @@ export function StrategiesWorkspace({
     hiddenSlots,
     lastRebalanceAt,
     savedStrategies,
-    splitWeights,
     strategyPositions,
   ]);
 
@@ -703,6 +702,18 @@ export function StrategiesWorkspace({
                                 : "Encrypted"}
                             </span>
                           </span>
+                        ) : !hasDecryptedSession &&
+                          strat.allocatedUsd === 0 &&
+                          Boolean(strat.allocatedHandle) ? (
+                          <button
+                            type="button"
+                            onClick={() => void onDecryptBalances()}
+                            disabled={busyAction !== null}
+                            className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-[#2E2E32] bg-[#0F0F10] px-2 py-0.5 font-mono text-xs font-medium text-[#A1A1AA] transition-colors hover:border-[#3A3A3F] hover:text-[#F5F5F7] cursor-pointer"
+                          >
+                            <Lock className="h-3 w-3 text-[#34D399]" />
+                            <span>Encrypted · ••••</span>
+                          </button>
                         ) : (
                           <p className="font-mono text-lg font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
                             {formatUsd(strat.allocatedUsd)}
@@ -728,8 +739,26 @@ export function StrategiesWorkspace({
                       </div>
                     </div>
 
-                    {/* Compact Per-Asset Dollar Breakdown */}
-                    {strat.assets.length > 0 && (
+                    {/* Compact Per-Asset Dollar Breakdown or Encrypted Weights Notice */}
+                    {strat.weightsEncrypted || strat.assets.length === 0 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#232326] bg-[#0F0F10] px-3 py-2.5 text-xs">
+                        <div className="flex items-center gap-2 text-[#A1A1AA]">
+                          <Lock className="h-3.5 w-3.5 text-[#34D399]" />
+                          <span>
+                            Encrypted weights (<span className="font-mono">euint64 · ••••</span>)
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void onDecryptBalances()}
+                          disabled={!isConnected || busyAction !== null}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#3A3A3F] bg-[#1C1C20] px-2.5 py-1 text-[11px] font-medium text-[#F5F5F7] transition-colors hover:bg-[#27272A] disabled:opacity-50 cursor-pointer"
+                        >
+                          <KeyRound className="h-3 w-3 text-[#34D399]" />
+                          <span>Decrypt</span>
+                        </button>
+                      </div>
+                    ) : (
                       <div className="grid grid-cols-2 gap-2">
                         {strat.assets.slice(0, 6).map((item) => {
                           const assetUsd =

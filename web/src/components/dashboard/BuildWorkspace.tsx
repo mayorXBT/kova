@@ -210,9 +210,12 @@ export function BuildWorkspace({
   const totalPct = totalBps / 100;
   const isTotalValid = Math.abs(totalBps - 10000) <= 1;
 
-  // Sorted rows for the table
+  // Sorted rows for the table (preserve row order while editing custom weights)
   const sortedAssets = useMemo(() => {
     const list = [...draft.assets];
+    if (draft.weightingMode === "custom" && sortField === "weight") {
+      return list;
+    }
     list.sort((a, b) => {
       const infoA = CRYPTO_ASSETS[a.symbol];
       const infoB = CRYPTO_ASSETS[b.symbol];
@@ -241,7 +244,7 @@ export function BuildWorkspace({
       return sortDir === "asc" ? cmp : -cmp;
     });
     return list;
-  }, [draft.assets, liveAssets, sortField, sortDir]);
+  }, [draft.assets, draft.weightingMode, liveAssets, sortField, sortDir]);
 
   // Suggested unadded assets (up to 4)
   const suggestedAssets = useMemo(() => {
@@ -418,10 +421,21 @@ export function BuildWorkspace({
   };
 
   const handleCustomWeightInput = (symbol: CryptoAssetSymbol, rawPctStr: string) => {
-    const parsed = parseFloat(rawPctStr);
-    const clampedPct = Number.isNaN(parsed)
-      ? 0
-      : Math.max(0, Math.min(100, parsed));
+    if (rawPctStr.includes("-")) return;
+    const trimmed = rawPctStr.trim();
+    if (trimmed === "") {
+      onUpdateDraft((prev) => ({
+        ...prev,
+        weightingMode: "custom",
+        assets: prev.assets.map((a) =>
+          a.symbol === symbol ? { ...a, weightBps: 0 } : a
+        ),
+      }));
+      return;
+    }
+    const parsed = parseFloat(trimmed);
+    if (Number.isNaN(parsed) || parsed < 0) return;
+    const clampedPct = Math.max(0, Math.min(100, parsed));
     const bps = Math.round(clampedPct * 100);
     onUpdateDraft((prev) => ({
       ...prev,
@@ -1027,6 +1041,16 @@ export function BuildWorkspace({
                                 min="0"
                                 max="100"
                                 value={Number(pctValue)}
+                                onKeyDown={(e) => {
+                                  if (
+                                    e.key === "-" ||
+                                    e.key === "+" ||
+                                    e.key === "e" ||
+                                    e.key === "E"
+                                  ) {
+                                    e.preventDefault();
+                                  }
+                                }}
                                 onChange={(e) =>
                                   handleCustomWeightInput(
                                     item.symbol,

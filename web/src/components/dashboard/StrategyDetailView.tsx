@@ -35,6 +35,8 @@ interface StrategyDetailViewProps {
   totalVaultUsd: number;
   deployedSlotId?: number;
   allocatedInStrategyUsd?: number;
+  hasDecryptedSession?: boolean;
+  onDecryptBalances?: () => Promise<unknown>;
   onBack: () => void;
   onCustomizeInBuild: (strategy: PublishedStrategy) => void;
   onDeployAndFund: (strategy: PublishedStrategy, amountUsd?: number) => void;
@@ -52,6 +54,8 @@ export function StrategyDetailView({
   totalVaultUsd,
   deployedSlotId,
   allocatedInStrategyUsd = 0,
+  hasDecryptedSession = false,
+  onDecryptBalances,
   onBack,
   onCustomizeInBuild,
   onDeployAndFund,
@@ -604,32 +608,59 @@ export function StrategyDetailView({
                   Target allocation
                 </h2>
                 <span className="font-mono text-[11px] text-[#8E8E93]">
-                  {strategy.holdings.length} assets · 10,000 bps
+                  {strategy.holdings.length > 0
+                    ? `${strategy.holdings.length} ${strategy.holdings.length === 1 ? "asset" : "assets"} · 10,000 bps`
+                    : "Encrypted · euint64"}
                 </span>
               </div>
 
               {/* 10px Multi-Segment Colored Allocation Bar */}
-              <div className="mt-4 flex h-2.5 w-full gap-0.5 overflow-hidden">
-                {strategy.holdings.map((h) => {
-                  const info = CRYPTO_ASSETS[h.symbol];
-                  const pct = h.weightBps / 100;
-                  return (
-                    <div
-                      key={h.symbol}
-                      style={{
-                        width: `${pct}%`,
-                        backgroundColor: info.color,
-                      }}
-                      className="h-full rounded-[3px] transition-all duration-300"
-                      title={`${info.symbol}: ${pct.toFixed(1)}%`}
-                    />
-                  );
-                })}
-              </div>
+              {strategy.holdings.length > 0 ? (
+                <div className="mt-4 flex h-2.5 w-full gap-0.5 overflow-hidden">
+                  {strategy.holdings.map((h) => {
+                    const info = CRYPTO_ASSETS[h.symbol];
+                    const pct = h.weightBps / 100;
+                    return (
+                      <div
+                        key={h.symbol}
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: info.color,
+                        }}
+                        className="h-full rounded-[3px] transition-all duration-300"
+                        title={`${info.symbol}: ${pct.toFixed(1)}%`}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#262629] bg-[#0F0F10] px-3.5 py-3 text-xs">
+                  <div className="flex items-center gap-2 text-[#A1A1AA]">
+                    <Lock className="h-3.5 w-3.5 text-[#34D399]" />
+                    <span>
+                      Target weights are encrypted on-chain (
+                      <span className="font-mono">euint64 · ••••</span>).
+                      {hasDecryptedSession
+                        ? " Fund this slot or edit in Build to view per-asset weights."
+                        : " Sign EIP-712 decrypt to reveal your slot weights."}
+                    </span>
+                  </div>
+                  {!hasDecryptedSession && onDecryptBalances && (
+                    <button
+                      type="button"
+                      onClick={() => void onDecryptBalances()}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F4F5] px-3 py-1 text-[11px] font-semibold text-[#111112] hover:bg-white cursor-pointer"
+                    >
+                      <span>Decrypt weights</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Clean Holdings Table */}
-            <div className="overflow-x-auto border-t border-[#262629]/80">
+            {strategy.holdings.length > 0 && (
+              <div className="overflow-x-auto border-t border-[#262629]/80">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[#262629]/70 text-[11px] font-medium text-[#8E8E93]">
@@ -703,6 +734,7 @@ export function StrategyDetailView({
                 </tbody>
               </table>
             </div>
+            )}
           </section>
 
           {/* Strategy Comparisons Card */}

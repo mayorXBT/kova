@@ -207,6 +207,7 @@ export function AutoPayWorkspace({
   const [ruleIntervalDays, setRuleIntervalDays] = useState<number>(30);
   const [ruleLabel, setRuleLabel] = useState("");
   const [ruleRecipient, setRuleRecipient] = useState("");
+  const [recipientPrompted, setRecipientPrompted] = useState(false);
 
   // Spend-Only-Profits state
   const [floorDraft, setFloorDraft] = useState(String(principalFloorUsd));
@@ -267,6 +268,7 @@ export function AutoPayWorkspace({
     if (result.ok) {
       setRuleLabel("");
       setRuleRecipient("");
+      setRecipientPrompted(false);
     }
   };
 
@@ -275,8 +277,14 @@ export function AutoPayWorkspace({
     setRuleAmount(String(preset.amountUsd));
     setRuleIntervalDays(preset.intervalDays);
     if (!ruleRecipient.trim()) {
+      setRecipientPrompted(true);
+      recipientInputRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
       recipientInputRef.current?.focus();
     } else {
+      setRecipientPrompted(false);
       labelInputRef.current?.focus();
     }
   };
@@ -849,21 +857,40 @@ export function AutoPayWorkspace({
               </div>
 
               <div>
-                <label
-                  htmlFor="autopay-rule-recipient"
-                  className="block text-[11px] font-medium text-[#8E8E93]"
-                >
-                  Recipient
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="autopay-rule-recipient"
+                    className="block text-[11px] font-medium text-[#8E8E93]"
+                  >
+                    Recipient
+                  </label>
+                  {recipientPrompted && !ruleRecipient.trim() && (
+                    <span className="text-[10.5px] font-medium text-[#FA7029]">
+                      Required
+                    </span>
+                  )}
+                </div>
                 <input
                   ref={recipientInputRef}
                   id="autopay-rule-recipient"
                   type="text"
                   value={ruleRecipient}
-                  onChange={(e) => setRuleRecipient(e.target.value)}
+                  onChange={(e) => {
+                    setRuleRecipient(e.target.value);
+                    if (e.target.value.trim()) setRecipientPrompted(false);
+                  }}
                   placeholder="0x... recipient address"
-                  className="mt-1.5 w-full rounded-xl border border-[#262629] bg-[#111112] px-3 py-2 font-mono text-xs text-[#F5F5F7] placeholder:text-[#8E8E93]/70 focus:border-[#26543d] focus:outline-none"
+                  className={`mt-1.5 w-full rounded-xl border bg-[#111112] px-3 py-2 font-mono text-xs text-[#F5F5F7] placeholder:text-[#8E8E93]/70 focus:outline-none transition-colors ${
+                    recipientPrompted && !ruleRecipient.trim()
+                      ? "border-[#FA7029] ring-1 ring-[#FA7029]/40"
+                      : "border-[#262629] focus:border-[#26543d]"
+                  }`}
                 />
+                {recipientPrompted && !ruleRecipient.trim() && (
+                  <p className="mt-1.5 text-[11px] text-[#FA7029]">
+                    Enter a 0x recipient address to enable Encrypt &amp; Add Rule.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -970,7 +997,20 @@ export function AutoPayWorkspace({
                   min="0"
                   step="500"
                   value={floorDraft}
-                  onChange={(e) => setFloorDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "-" ||
+                      e.key === "+" ||
+                      e.key === "e" ||
+                      e.key === "E"
+                    ) {
+                      e.preventDefault();
+                    }
+                  }}
+                  onChange={(e) => {
+                    if (e.target.value.includes("-")) return;
+                    setFloorDraft(e.target.value);
+                  }}
                   aria-label="Encrypted principal floor in USD"
                   className="w-full bg-transparent font-mono text-sm font-medium tabular-nums text-[#F5F5F7] focus:outline-none"
                 />
@@ -995,12 +1035,13 @@ export function AutoPayWorkspace({
 
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const nextFloor = Math.max(0, Number(floorDraft) || 0);
                   void onUpdateSpendOnlyProfits(
-                    spendOnlyProfits,
-                    Number(floorDraft) || 0
-                  )
-                }
+                    nextFloor > 0 ? true : spendOnlyProfits,
+                    nextFloor
+                  );
+                }}
                 disabled={!isConnected || busyAction !== null}
                 className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#27272A] py-2.5 text-xs font-medium text-[#F5F5F7] transition-colors hover:bg-[#323236] disabled:opacity-40 cursor-pointer"
               >

@@ -142,9 +142,13 @@ export function AutoPayCard({
             />
             <button
               type="button"
-              onClick={() =>
-                onUpdateSpendOnlyProfits(spendOnlyProfits, Number(floorDraft) || 0)
-              }
+              onClick={() => {
+                const nextFloor = Math.max(0, Number(floorDraft) || 0);
+                onUpdateSpendOnlyProfits(
+                  nextFloor > 0 ? true : spendOnlyProfits,
+                  nextFloor
+                );
+              }}
               disabled={busyAction !== null}
               className="rounded-full border border-[#2E2E32] bg-[#27272A] px-3 py-1 text-[11px] font-medium text-[#F5F5F7] hover:bg-[#323236] cursor-pointer"
             >

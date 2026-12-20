@@ -192,7 +192,7 @@ const PHASES: readonly RoadmapPhase[] = [
 
 export default function RoadmapPage() {
   return (
-    <div className="landing-inter min-h-screen bg-[#0A0A0A] text-[#F5F5F7] selection:bg-white/20 selection:text-white">
+    <div className="landing-inter min-h-screen overflow-x-hidden bg-[#0A0A0A] text-[#F5F5F7] selection:bg-white/20 selection:text-white">
       <KovaNav />
 
       <main className="mx-auto max-w-[1200px] px-5 pb-24 pt-12 sm:px-8 sm:pt-16">
@@ -234,9 +234,9 @@ export default function RoadmapPage() {
         </div>
 
         {/* Main 2-Column Layout */}
-        <div className="mt-12 grid gap-12 lg:grid-cols-12">
+        <div className="mt-12 grid grid-cols-1 gap-8 sm:gap-12 lg:grid-cols-12">
           {/* Left Sticky Index */}
-          <aside className="lg:col-span-4 xl:col-span-3">
+          <aside className="min-w-0 lg:col-span-4 xl:col-span-3">
             <div className="space-y-6 lg:sticky lg:top-24">
               <nav
                 aria-label="Roadmap phases"
@@ -304,12 +304,12 @@ export default function RoadmapPage() {
           </aside>
 
           {/* Right Phase Cards */}
-          <div className="space-y-8 lg:col-span-8 xl:col-span-9">
+          <div className="min-w-0 space-y-8 lg:col-span-8 xl:col-span-9">
             {PHASES.map((phase) => (
               <section
                 key={phase.id}
                 id={phase.id}
-                className="scroll-mt-24 rounded-2xl border border-[#242428] bg-[#141414] p-6 sm:p-8"
+                className="min-w-0 scroll-mt-24 rounded-2xl border border-[#242428] bg-[#141414] p-5 sm:p-8"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -382,7 +382,7 @@ export default function RoadmapPage() {
                       {phase.tags.map((tool) => (
                         <span
                           key={tool}
-                          className="rounded-lg border border-[#242428] bg-[#0F0F10] px-2.5 py-1 landing-mono text-[11.5px] text-[#D4D4D8]"
+                          className="max-w-full break-all sm:break-normal rounded-lg border border-[#242428] bg-[#0F0F10] px-2.5 py-1 landing-mono text-[11px] sm:text-[11.5px] text-[#D4D4D8]"
                         >
                           {tool}
                         </span>

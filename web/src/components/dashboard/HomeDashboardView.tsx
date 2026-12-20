@@ -95,6 +95,7 @@ interface HomeDashboardViewProps {
   isConnected?: boolean;
   bscTestnetBalances?: LiveBscTestnetBalances;
   onchainHandles?: OnchainVaultHandles;
+  hasDecryptedSession?: boolean;
   hasMinted?: boolean;
   hasWrapped?: boolean;
   hasSavedStrategy?: boolean;
@@ -273,6 +274,7 @@ export function HomeDashboardView({
   isConnected = false,
   bscTestnetBalances,
   onchainHandles,
+  hasDecryptedSession = false,
   hasMinted = false,
   hasWrapped = false,
   hasSavedStrategy = false,
@@ -512,6 +514,22 @@ export function HomeDashboardView({
       };
     }
 
+    // Fresh Vault Cash deposit (100% cUSDC, no funded strategies yet):
+    // show $0.00 (0.00%) flat line instead of a simulated volatile backtest.
+    if (totalStrategyAllocated <= 0 && unallocatedCash > 0) {
+      const midY = h - 52;
+      return {
+        isEmpty: false,
+        label: "Vault Cash (cUSDC · no strategy funded yet)",
+        returnPct: 0,
+        dollarGain: 0,
+        linePath: `M 0,${midY} L ${w},${midY}`,
+        areaPath: `M 0,${midY} L ${w},${midY} L ${w},${h} L 0,${h} Z`,
+        last: { x: w, y: midY },
+        positive: true,
+      };
+    }
+
     const backtest = computeRealBacktest(chartHoldings, timeframe);
     const pts =
       backtest.series.length >= 2 ? backtest.series : [100, 100];
@@ -538,7 +556,7 @@ export function HomeDashboardView({
 
     return {
       isEmpty: false,
-      label: TIMEFRAME_PERIOD_TEXT[timeframe],
+      label: `Simulated ${TIMEFRAME_PERIOD_TEXT[timeframe].toLowerCase()} backtest`,
       returnPct,
       dollarGain,
       linePath,
@@ -546,7 +564,14 @@ export function HomeDashboardView({
       last,
       positive: returnPct >= 0,
     };
-  }, [chartHoldings, computeRealBacktest, timeframe, totalVaultUsd]);
+  }, [
+    chartHoldings,
+    computeRealBacktest,
+    timeframe,
+    totalStrategyAllocated,
+    totalVaultUsd,
+    unallocatedCash,
+  ]);
 
   // Real 3 encrypted vault buckets (NO fabricated sub-token splits)
   const vaultBucketRows = useMemo(() => {
@@ -746,6 +771,17 @@ export function HomeDashboardView({
                       {heroCipherHandle}
                     </span>
                   </div>
+                ) : !hasDecryptedSession &&
+                  totalVaultUsd === 0 &&
+                  hasEncryptedHandles ? (
+                  <div className="inline-flex items-center gap-2.5">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#34D399]/15 text-[#34D399] ring-1 ring-inset ring-[#34D399]/30">
+                      <Lock className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-[#F5F5F7]">
+                      Encrypted · ••••
+                    </span>
+                  </div>
                 ) : (
                   <p className="font-display text-3xl sm:text-[34px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
                     <OdometerNumber
@@ -780,14 +816,27 @@ export function HomeDashboardView({
                 <span className="text-[#8E8E93]">
                   Vault Cash:{" "}
                   <strong className="font-mono font-medium tabular-nums text-[#F5F5F7]">
-                    {isPublic ? "Encrypted" : formatUsd(unallocatedCash)}
+                    {isPublic ||
+                    (!hasDecryptedSession &&
+                      unallocatedCash === 0 &&
+                      Boolean(onchainHandles?.unallocatedCash))
+                      ? "Encrypted"
+                      : formatUsd(unallocatedCash)}
                   </strong>
                 </span>
                 <span className="text-[#3A3A3F]">·</span>
                 <span className="text-[#8E8E93]">
                   In Strategies:{" "}
                   <strong className="font-mono font-medium tabular-nums text-[#F5F5F7]">
-                    {isPublic ? "Encrypted" : formatUsd(totalStrategyAllocated)}
+                    {isPublic ||
+                    (!hasDecryptedSession &&
+                      totalStrategyAllocated === 0 &&
+                      (Boolean(onchainHandles?.totalStrategyAllocated) ||
+                        activeOnchainSlots.some((s) =>
+                          Boolean(s.allocatedHandle)
+                        )))
+                      ? "Encrypted"
+                      : formatUsd(totalStrategyAllocated)}
                   </strong>
                 </span>
                 <span className="text-[#3A3A3F]">·</span>
@@ -1308,6 +1357,24 @@ export function HomeDashboardView({
             </div>
 
             <div className="mt-4 space-y-2.5">
+              {/* Gas Prerequisite Banner when connected with 0 tBNB */}
+              {isConnected && tbnbBal <= 0 && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FA7029]/35 bg-[#FA7029]/10 px-3 py-2 text-[11px]">
+                  <span className="text-[#FED7AA]">
+                    0 tBNB for gas on BSC Testnet
+                  </span>
+                  <a
+                    href={BNB_TESTNET_FAUCET_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#FA7029] hover:underline"
+                  >
+                    <span>Get tBNB</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              )}
+
               {/* Step 1: Mint TestUSDC (Real on-chain state, unchecked on fresh wallet) */}
               {hasMinted ? (
                 <div className="flex items-center justify-between gap-2 text-xs">
@@ -1580,6 +1647,18 @@ export function HomeDashboardView({
                           ? shortenHandle(onchainHandles.unallocatedCash)
                           : "euint64"}
                       </span>
+                    ) : !hasDecryptedSession &&
+                      unallocatedCash === 0 &&
+                      Boolean(onchainHandles?.unallocatedCash) ? (
+                      <button
+                        type="button"
+                        onClick={() => void onDecryptBalances?.()}
+                        disabled={busyAction !== null}
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#34D399] hover:underline disabled:opacity-50 cursor-pointer"
+                      >
+                        <Lock className="h-3 w-3" />
+                        <span>•••• · Decrypt</span>
+                      </button>
                     ) : (
                       <p className="font-mono text-xs font-semibold tabular-nums text-[#F5F5F7]">
                         {formatUsd(unallocatedCash)}
@@ -1607,6 +1686,21 @@ export function HomeDashboardView({
                       <span className="font-mono text-xs tabular-nums text-[#F59E0B]">
                         euint64
                       </span>
+                    ) : !hasDecryptedSession &&
+                      totalStrategyAllocated === 0 &&
+                      (Boolean(onchainHandles?.totalStrategyAllocated) ||
+                        activeOnchainSlots.some((s) =>
+                          Boolean(s.allocatedHandle)
+                        )) ? (
+                      <button
+                        type="button"
+                        onClick={() => void onDecryptBalances?.()}
+                        disabled={busyAction !== null}
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#34D399] hover:underline disabled:opacity-50 cursor-pointer"
+                      >
+                        <Lock className="h-3 w-3" />
+                        <span>•••• · Decrypt</span>
+                      </button>
                     ) : (
                       <p className="font-mono text-xs font-semibold tabular-nums text-[#F5F5F7]">
                         {formatUsd(totalStrategyAllocated)}
@@ -1653,6 +1747,18 @@ export function HomeDashboardView({
                       ? shortenHandle(onchainHandles.cUsdc)
                       : "0x0000...0000"}
                   </span>
+                ) : !hasDecryptedSession &&
+                  cUsdcBalance === 0 &&
+                  Boolean(onchainHandles?.cUsdc) ? (
+                  <button
+                    type="button"
+                    onClick={() => void onDecryptBalances?.()}
+                    disabled={busyAction !== null}
+                    className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#34D399] hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    <Lock className="h-3 w-3" />
+                    <span>•••• · Decrypt</span>
+                  </button>
                 ) : (
                   <p className="font-mono text-xs font-medium tabular-nums text-[#F5F5F7]">
                     {formatUsd(cUsdcBalance)}

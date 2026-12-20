@@ -132,6 +132,8 @@ interface ExecutionPreviewModalProps {
   isConnected?: boolean;
   isVaultOperator?: boolean;
   onchainHandles?: OnchainVaultHandles;
+  hasDecryptedSession?: boolean;
+  onDecryptBalances?: () => Promise<TxActionResult>;
   bscTestnetBalances?: LiveBscTestnetBalances;
   lastTxHash?: Hex | null;
   buckets: Record<BucketKey, number>;
@@ -301,6 +303,8 @@ export function ExecutionPreviewModal({
   isConnected = false,
   isVaultOperator = false,
   onchainHandles,
+  hasDecryptedSession = false,
+  onDecryptBalances,
   bscTestnetBalances,
   lastTxHash = null,
   buckets,
@@ -466,9 +470,7 @@ export function ExecutionPreviewModal({
     if (flow === "wrap") {
       setDepositStep("wrap");
     } else if (flow === "deposit") {
-      setDepositStep(
-        cUsdcBalance > 0 || Boolean(onchainHandles?.cUsdc) ? "deposit" : "wrap"
-      );
+      setDepositStep("deposit");
     }
 
     if (initialAmount && initialAmount > 0) {
@@ -481,6 +483,16 @@ export function ExecutionPreviewModal({
         setSaveFundAmount(String(initialAmount));
       }
     } else {
+      setWrapAmount(
+        testUsdcBalance > 0
+          ? String(Math.min(1000, Math.floor(testUsdcBalance)))
+          : ""
+      );
+      setDepositAmount(
+        cUsdcBalance > 0
+          ? String(Math.min(1000, Math.floor(cUsdcBalance)))
+          : ""
+      );
       if (flow === "allocate") {
         setAllocateAmount(
           unallocatedCash > 0
@@ -796,11 +808,14 @@ export function ExecutionPreviewModal({
 
   const setActiveAmount = (val: string) => {
     setLocalError(null);
+    if (val.includes("-")) return;
+    const sanitized = val.replace(/[^0-9.]/g, "");
+    if (sanitized !== "" && Number(sanitized) < 0) return;
     if (depositStep === "wrap") {
-      if (wrapAsset === "wbnb") setBnbWrapAmount(val);
-      else setWrapAmount(val);
+      if (wrapAsset === "wbnb") setBnbWrapAmount(sanitized);
+      else setWrapAmount(sanitized);
     } else {
-      setDepositAmount(val);
+      setDepositAmount(sanitized);
     }
   };
 
@@ -1536,9 +1551,23 @@ export function ExecutionPreviewModal({
           {/* Inline Error Banner */}
           {localError && phase !== "done" && (
             <div className="flex items-start justify-between gap-2.5 rounded-xl border border-[#E5484D]/35 bg-[#E5484D]/10 px-3.5 py-2.5 text-xs text-[#FCA5A5]">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#E5484D]" />
-                <span>{localError}</span>
+              <div className="space-y-1.5">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#E5484D]" />
+                  <span>{localError}</span>
+                </div>
+                {(localError.toLowerCase().includes("tbnb") ||
+                  localError.toLowerCase().includes("gas")) && (
+                  <a
+                    href={BNB_TESTNET_FAUCET_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-6 inline-flex items-center gap-1 font-medium text-[#FEE2E2] underline underline-offset-2 hover:text-white"
+                  >
+                    <span>Get free tBNB from BSC Testnet Faucet</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </div>
               <button
                 type="button"
@@ -1950,7 +1979,7 @@ export function ExecutionPreviewModal({
                         }
                         type="number"
                         step={isWbnbWrapMode ? "0.001" : "1"}
-                        min={isWbnbWrapMode ? "0.0001" : "1"}
+                        min={isWbnbWrapMode ? "0.0001" : "0"}
                         value={
                           depositStep === "wrap"
                             ? isWbnbWrapMode
@@ -1958,6 +1987,16 @@ export function ExecutionPreviewModal({
                               : wrapAmount
                             : depositAmount
                         }
+                        onKeyDown={(e) => {
+                          if (
+                            e.key === "-" ||
+                            e.key === "+" ||
+                            e.key === "e" ||
+                            e.key === "E"
+                          ) {
+                            e.preventDefault();
+                          }
+                        }}
                         onChange={(e) => setActiveAmount(e.target.value)}
                         placeholder="0"
                         className="w-44 bg-transparent text-center font-mono text-5xl font-semibold tracking-tight tabular-nums text-[#F5F5F7] placeholder:text-[#3A3A3F] focus:outline-none"
@@ -1991,6 +2030,18 @@ export function ExecutionPreviewModal({
                             <Lock className="h-3 w-3" />
                             {cUsdcHandleDisplay}
                           </span>
+                        ) : !hasDecryptedSession &&
+                          cUsdcBalance === 0 &&
+                          Boolean(onchainHandles?.cUsdc) ? (
+                          <button
+                            type="button"
+                            onClick={() => void onDecryptBalances?.()}
+                            disabled={busyAction !== null}
+                            className="inline-flex items-center gap-1 font-mono text-[#34D399] hover:underline disabled:opacity-50 cursor-pointer"
+                          >
+                            <Lock className="h-3 w-3" />
+                            <span>Encrypted (••••) · Decrypt</span>
+                          </button>
                         ) : (
                           <span className="font-mono tabular-nums">
                             ${cUsdcBalance.toLocaleString()} cUSDC
@@ -2034,6 +2085,31 @@ export function ExecutionPreviewModal({
                         </button>
                       ))}
                     </div>
+
+                    {/* 3-Step Helper when Deposit opens with 0 cUSDC */}
+                    {depositStep === "deposit" &&
+                      cUsdcBalance <= 0 &&
+                      !onchainHandles?.cUsdc && (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#262629] bg-[#0F0F10] px-3.5 py-2.5 text-left text-[11px] text-[#A1A1AA]">
+                          <span>
+                            Need cUSDC?{" "}
+                            <strong className="font-medium text-[#F5F5F7]">
+                              1. Mint TestUSDC → 2. Wrap → 3. Deposit
+                            </strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLocalError(null);
+                              setDepositStep("wrap");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-[#232326] px-2.5 py-1 font-medium text-[#F5F5F7] transition-colors hover:bg-[#2E2E32] cursor-pointer"
+                          >
+                            <span>Go to Wrap</span>
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
                   </div>
 
                   {/* Clean 2-Row Route & Privacy Summary (Zero Nested Boxes) */}
