@@ -87,6 +87,7 @@ export interface DecryptedVaultLedger {
   cUsdcBalance?: number;
   unallocatedCash?: number;
   strategyBalances?: Record<number, number>;
+  strategyTargetWeightsBps?: Record<number, [number, number, number]>;
   buckets?: DecryptedBucketBalances;
   splitWeights?: DecryptedSplitWeights;
   driftThresholdBps?: number;

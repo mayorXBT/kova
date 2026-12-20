@@ -365,9 +365,34 @@ export default function VaultDashboardPage() {
 
   const handleEditSavedStrategy = (saved: SavedUserStrategy) => {
     setEditingStrategyId(saved.id);
+    let resolvedAssets = saved.assets.map((a) => ({ ...a }));
+    if (resolvedAssets.length === 0 && typeof saved.slotId === "number") {
+      const pos = vault.strategyPositions.find(
+        (p) => p.strategyId === saved.slotId
+      );
+      const source = pos?.targetWeightsBps ?? pos?.buckets;
+      if (source) {
+        const sum = source[0] + source[1] + source[2];
+        const syms: Array<"cUSDC" | "BNB" | "USDC"> = ["cUSDC", "BNB", "USDC"];
+        if (sum > 0) {
+          resolvedAssets = source
+            .map((v, idx) => ({
+              symbol: syms[idx],
+              weightBps: Math.round((v / sum) * 10_000),
+            }))
+            .filter((item) => item.weightBps > 0);
+        }
+      }
+    }
+    if (resolvedAssets.length === 0) {
+      resolvedAssets = [
+        { symbol: "cUSDC", weightBps: 5000 },
+        { symbol: "BNB", weightBps: 5000 },
+      ];
+    }
     pushDraft(() => ({
       strategyName: saved.name,
-      assets: saved.assets.map((a) => ({ ...a })),
+      assets: resolvedAssets,
       weightingMode: saved.weightingMode,
       cadence: saved.cadence,
       driftBps: saved.driftBps,
@@ -650,15 +675,43 @@ export default function VaultDashboardPage() {
                     )
                   ? parsedSlotId
                   : undefined;
-            const allocatedInStrategyUsd =
+            const matchedPos =
               deployedSlotId !== undefined
-                ? (vault.strategyPositions.find(
+                ? vault.strategyPositions.find(
                     (p) => p.strategyId === deployedSlotId
-                  )?.allocatedUsd ?? 0)
-                : 0;
+                  )
+                : undefined;
+            const allocatedInStrategyUsd = matchedPos?.allocatedUsd ?? 0;
+
+            let hydratedStrategy = selectedStrategy;
+            if (selectedStrategy.holdings.length === 0 && matchedPos) {
+              const source = matchedPos.targetWeightsBps ?? matchedPos.buckets;
+              if (source) {
+                const sum = source[0] + source[1] + source[2];
+                const syms: Array<"cUSDC" | "BNB" | "USDC"> = [
+                  "cUSDC",
+                  "BNB",
+                  "USDC",
+                ];
+                if (sum > 0) {
+                  const derived = source
+                    .map((v, idx) => ({
+                      symbol: syms[idx],
+                      weightBps: Math.round((v / sum) * 10_000),
+                    }))
+                    .filter((item) => item.weightBps > 0);
+                  if (derived.length > 0) {
+                    hydratedStrategy = {
+                      ...selectedStrategy,
+                      holdings: derived,
+                    };
+                  }
+                }
+              }
+            }
             return (
               <StrategyDetailView
-                strategy={selectedStrategy}
+                strategy={hydratedStrategy}
                 cUsdcBalance={vault.cUsdcBalance}
                 unallocatedCash={vault.unallocatedCash}
                 totalVaultUsd={vault.totalVaultUsd}

@@ -1060,13 +1060,24 @@ export function HomeDashboardView({
                   <span className="font-mono tabular-nums text-[#F5F5F7]">
                     {isPublic
                       ? "Encrypted"
-                      : `${formatUsd(totalStrategyAllocated)} invested`}
+                      : !hasDecryptedSession &&
+                          totalStrategyAllocated === 0 &&
+                          (Boolean(onchainHandles?.totalStrategyAllocated) ||
+                            activeOnchainSlots.some((s) =>
+                              Boolean(s.allocatedHandle)
+                            ))
+                        ? "Encrypted · •••• invested"
+                        : `${formatUsd(totalStrategyAllocated)} invested`}
                   </span>
                   <span className="mx-2 text-[#3A3A3F]">·</span>
                   <span className="font-mono tabular-nums text-[#8E8E93]">
                     {isPublic
                       ? "Vault Cash shielded"
-                      : `${formatUsd(unallocatedCash)} Vault Cash available`}
+                      : !hasDecryptedSession &&
+                          unallocatedCash === 0 &&
+                          Boolean(onchainHandles?.unallocatedCash)
+                        ? "Encrypted · •••• Vault Cash"
+                        : `${formatUsd(unallocatedCash)} Vault Cash available`}
                   </span>
                 </p>
               </div>

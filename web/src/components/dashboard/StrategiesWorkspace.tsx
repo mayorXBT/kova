@@ -138,13 +138,28 @@ function formatRelativeTime(unixSec: number | null): string {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
-function buildAssetsFromDecryptedBuckets(
+function buildAssetsFromDecryptedSlot(
+  targetWeightsBps?: [number, number, number],
   buckets?: [number, number, number]
 ): StrategyAssetItem[] {
+  const symbols: CryptoAssetSymbol[] = ["cUSDC", "BNB", "USDC"];
+  if (targetWeightsBps) {
+    const sum =
+      targetWeightsBps[0] + targetWeightsBps[1] + targetWeightsBps[2];
+    if (sum > 0) {
+      const items: StrategyAssetItem[] = [];
+      targetWeightsBps.forEach((rawW, idx) => {
+        const weightBps = Math.round((rawW / sum) * 10_000);
+        if (weightBps > 0) {
+          items.push({ symbol: symbols[idx], weightBps });
+        }
+      });
+      if (items.length > 0) return items;
+    }
+  }
   if (!buckets) return [];
   const total = buckets[0] + buckets[1] + buckets[2];
   if (total <= 0) return [];
-  const symbols: CryptoAssetSymbol[] = ["cUSDC", "BNB", "USDC"];
   const raw = buckets.map((b) => Math.round((b / total) * 10_000));
   const items: StrategyAssetItem[] = [];
   raw.forEach((weightBps, idx) => {
@@ -313,7 +328,10 @@ export function StrategiesWorkspace({
       if (!pos.active || coveredSlots.has(pos.strategyId)) continue;
       if (hiddenSlots.includes(pos.strategyId) && pos.allocatedUsd <= 0) continue;
       const isFunded = pos.allocatedUsd > 0 || Boolean(pos.allocatedHandle);
-      const decryptedAssets = buildAssetsFromDecryptedBuckets(pos.buckets);
+      const decryptedAssets = buildAssetsFromDecryptedSlot(
+        pos.targetWeightsBps,
+        pos.buckets
+      );
       const hasRealWeights = decryptedAssets.length > 0;
       const synthesized: SavedUserStrategy = {
         id: `onchain-slot-${pos.strategyId}`,
@@ -456,6 +474,18 @@ export function StrategiesWorkspace({
                       : "Encrypted"}
                   </span>
                 </div>
+              ) : !hasDecryptedSession &&
+                unallocatedCash === 0 &&
+                Boolean(onchainHandles.unallocatedCash) ? (
+                <button
+                  type="button"
+                  onClick={() => void onDecryptBalances()}
+                  disabled={busyAction !== null}
+                  className="mt-2 inline-flex items-center gap-2 font-mono text-2xl font-semibold text-[#F5F5F7] transition-opacity hover:opacity-85 disabled:opacity-50 cursor-pointer"
+                >
+                  <Lock className="h-4 w-4 text-[#34D399]" />
+                  <span>Encrypted · ••••</span>
+                </button>
               ) : (
                 <p className="mt-1.5 font-display text-3xl font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
                   {formatUsd(unallocatedCash)}
@@ -520,6 +550,21 @@ export function StrategiesWorkspace({
                       : "Encrypted"}
                   </span>
                 </div>
+              ) : !hasDecryptedSession &&
+                totalStrategyAllocated === 0 &&
+                (Boolean(onchainHandles.totalStrategyAllocated) ||
+                  strategyPositions.some(
+                    (s) => s.active && Boolean(s.allocatedHandle)
+                  )) ? (
+                <button
+                  type="button"
+                  onClick={() => void onDecryptBalances()}
+                  disabled={busyAction !== null}
+                  className="mt-2 inline-flex items-center gap-2 font-mono text-2xl font-semibold text-[#F5F5F7] transition-opacity hover:opacity-85 disabled:opacity-50 cursor-pointer"
+                >
+                  <Lock className="h-4 w-4 text-[#34D399]" />
+                  <span>Encrypted · ••••</span>
+                </button>
               ) : (
                 <p className="mt-1.5 font-display text-3xl font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
                   {formatUsd(totalStrategyAllocated)}

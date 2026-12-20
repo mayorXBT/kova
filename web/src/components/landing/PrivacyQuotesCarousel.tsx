@@ -6,7 +6,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import mertAvatar from "../../../public/avatars/mert.jpg";
 import navalAvatar from "../../../public/avatars/naval.jpg";
-import gcrAvatar from "../../../public/avatars/gcr.jpg";
 import randhindiAvatar from "../../../public/avatars/randhindi.jpg";
 import vitalikAvatar from "../../../public/avatars/vitalik.jpg";
 import czAvatar from "../../../public/avatars/cz.jpg";
@@ -49,17 +48,6 @@ const PRIVACY_QUOTES: PrivacyQuote[] = [
     xUrl: "https://x.com/naval",
     avatar: navalAvatar.src,
     initials: "NR",
-  },
-  {
-    id: "gcr",
-    quote:
-      "Disabuse yourself of the notion anything you are or can be doing on the blockchain is 'private'.",
-    author: "GCR",
-    role: "Crypto Trader",
-    handle: "@GCRClassic",
-    xUrl: "https://x.com/GCRClassic",
-    avatar: gcrAvatar.src,
-    initials: "GC",
   },
   {
     id: "randhindi",
@@ -105,19 +93,18 @@ const PRIVACY_QUOTES: PrivacyQuote[] = [
   },
   {
     id: "snowden",
-    quote:
-      "Bitcoin quite famously is an open ledger. The problem with that is you can't have truly free trade unless you have private trade. And you can't have a free society without free trade.",
+    quote: "Bitcoin is really failing comprehensively on the privacy angle.",
     author: "Edward Snowden",
     role: "Privacy Advocate",
     handle: "@Snowden",
-    xUrl: "https://x.com/Snowden",
+    xUrl: "https://decrypt.co/70049/bitcoin-must-be-private-by-design-edward-snowden",
     avatar: snowdenAvatar.src,
     initials: "ES",
   },
   {
     id: "zooko",
     quote:
-      "Privacy gives you the power to choose what and with whom you'll share. It's essential for freedom, security, consent, and dignity.",
+      "If you have sufficiently weak privacy, then that causes centralisation.",
     author: "Zooko Wilcox",
     role: "Founder, Zcash",
     handle: "@zooko",
@@ -128,11 +115,11 @@ const PRIVACY_QUOTES: PrivacyQuote[] = [
   {
     id: "arthur",
     quote:
-      "With AI, big tech and big government, it's very trivial to de-anonymize transactions.",
+      "In an age where big tech, big government, and all-seeing AI can de-anonymise transactions, we need a cryptocurrency that can preserve our privacy.",
     author: "Arthur Hayes",
     role: "Co-Founder, BitMEX · CIO, Maelstrom",
     handle: "@CryptoHayes",
-    xUrl: "https://x.com/CryptoHayes",
+    xUrl: "https://decrypt.co/353742/cryptos-next-dominant-narrative-will-be-privacy-arthur-hayes",
     avatar: arthurAvatar.src,
     initials: "AH",
   },

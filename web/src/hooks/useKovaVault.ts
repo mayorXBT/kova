@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  encodeAbiParameters,
   formatUnits,
   isAddress,
+  keccak256,
+  parseAbiParameters,
   parseEther,
   parseEventLogs,
   parseUnits,
+  toHex,
   zeroAddress,
   type Address,
   type Hex,
@@ -139,6 +143,7 @@ export interface OnchainStrategyPosition {
   allocatedHandle: Hex | null;
   allocatedUsd: number;
   buckets?: [number, number, number];
+  targetWeightsBps?: [number, number, number];
 }
 
 const DEFAULT_SPLIT_WEIGHTS: SplitWeights = {
@@ -739,6 +744,9 @@ export function useKovaVault() {
   const [strategyBucketBalances, setStrategyBucketBalances] = useState<
     Record<number, [number, number, number]>
   >({});
+  const [strategyTargetWeightsBps, setStrategyTargetWeightsBps] = useState<
+    Record<number, [number, number, number]>
+  >({});
   const [hasDecryptedSession, setHasDecryptedSession] =
     useState<boolean>(false);
   const [buckets, setBuckets] = useState<DecryptedBucketBalances>({
@@ -771,6 +779,7 @@ export function useKovaVault() {
       setUnallocatedCash(0);
       setStrategyBalances({});
       setStrategyBucketBalances({});
+      setStrategyTargetWeightsBps({});
       setHasDecryptedSession(false);
       setBuckets({ ...EMPTY_BUCKETS });
       setSplitWeights({ ...DEFAULT_SPLIT_WEIGHTS });
@@ -793,6 +802,7 @@ export function useKovaVault() {
     setUnallocatedCash(storedLedger?.unallocatedCash ?? 0);
     setStrategyBalances(storedLedger?.strategyBalances ?? {});
     setStrategyBucketBalances({});
+    setStrategyTargetWeightsBps(storedLedger?.strategyTargetWeightsBps ?? {});
     setHasDecryptedSession(false);
     setBuckets(storedLedger?.buckets ?? { ...EMPTY_BUCKETS });
     setSplitWeights(storedLedger?.splitWeights ?? { ...DEFAULT_SPLIT_WEIGHTS });
@@ -1014,8 +1024,14 @@ export function useKovaVault() {
       ...slot,
       allocatedUsd: round2(strategyBalances[slot.strategyId] ?? 0),
       buckets: strategyBucketBalances[slot.strategyId],
+      targetWeightsBps: strategyTargetWeightsBps[slot.strategyId],
     }));
-  }, [rawStrategySlots, strategyBalances, strategyBucketBalances]);
+  }, [
+    rawStrategySlots,
+    strategyBalances,
+    strategyBucketBalances,
+    strategyTargetWeightsBps,
+  ]);
 
   const totalStrategyAllocated = useMemo(() => {
     if (rawStrategySlots.length > 0) {
@@ -1193,6 +1209,7 @@ export function useKovaVault() {
     [
       ensureReadyForTx,
       refreshOnchainState,
+      strategyTargetWeightsBps,
       updateMilestones,
       waitForConfirmedReceipt,
       writeContractAsync,
@@ -1266,6 +1283,7 @@ export function useKovaVault() {
       cUsdcBalance,
       ensureReadyForTx,
       refreshOnchainState,
+      strategyTargetWeightsBps,
       updateMilestones,
       waitForConfirmedReceipt,
       writeContractAsync,
@@ -1322,6 +1340,7 @@ export function useKovaVault() {
     [
       ensureReadyForTx,
       refreshOnchainState,
+      strategyTargetWeightsBps,
       updateMilestones,
       waitForConfirmedReceipt,
       writeContractAsync,
@@ -1808,6 +1827,7 @@ export function useKovaVault() {
     [
       ensureReadyForTx,
       refreshOnchainState,
+      strategyTargetWeightsBps,
       updateMilestones,
       waitForConfirmedReceipt,
       writeContractAsync,
@@ -1964,6 +1984,7 @@ export function useKovaVault() {
     [
       ensureReadyForTx,
       refreshOnchainState,
+      strategyTargetWeightsBps,
       updateMilestones,
       waitForConfirmedReceipt,
       writeContractAsync,
@@ -2344,7 +2365,7 @@ export function useKovaVault() {
       setLastTxHash(null);
 
       try {
-        await ensureReadyForTx();
+        const userAddress = await ensureReadyForTx();
         const w0Bps = BigInt(Math.round(weights.savings * 100));
         const w1Bps = BigInt(Math.round(weights.investments * 100));
         const w2Bps = 10_000n - w0Bps - w1Bps;
@@ -2385,6 +2406,14 @@ export function useKovaVault() {
           eventLabel: VAULT_EVENT_LABELS[10] ?? "STRATEGY_CONFIGURED",
         });
 
+        const nextSlotWeights: Record<number, [number, number, number]> = {
+          ...strategyTargetWeightsBps,
+          [slotId]: [Number(w0Bps), Number(w1Bps), Number(w2Bps)],
+        };
+        setStrategyTargetWeightsBps(nextSlotWeights);
+        patchDecryptedLedger(userAddress, {
+          strategyTargetWeightsBps: nextSlotWeights,
+        });
         updateMilestones({ savedStrategy: true });
         await refreshOnchainState();
 
@@ -2407,6 +2436,7 @@ export function useKovaVault() {
     [
       ensureReadyForTx,
       refreshOnchainState,
+      strategyTargetWeightsBps,
       updateMilestones,
       waitForConfirmedReceipt,
       writeContractAsync,
@@ -2655,6 +2685,7 @@ export function useKovaVault() {
     [
       ensureReadyForTx,
       refreshOnchainState,
+      strategyTargetWeightsBps,
       updateMilestones,
       waitForConfirmedReceipt,
       writeContractAsync,
@@ -2768,23 +2799,66 @@ export function useKovaVault() {
         }
       }
 
-      // Fetch encrypted per-strategy bucket handles (b0, b1, b2) so decrypted weights reflect real slot splits
+      // Fetch encrypted per-strategy bucket handles (b0, b1, b2) AND
+      // on-chain encrypted targetWeightsBps[0..2] from _strategies[owner][slot] storage (base slot 3, offsets +4..+6)
+      // so unfunded slots also reveal their real encrypted target weights across browser sessions.
       const slotBucketHandles: Record<
+        number,
+        [Hex | null, Hex | null, Hex | null]
+      > = {};
+      const slotWeightHandles: Record<
         number,
         [Hex | null, Hex | null, Hex | null]
       > = {};
       if (publicClient) {
         const activeSlots = rawStrategySlots.filter((s) => s.active);
-        const bucketResults = await Promise.allSettled(
-          activeSlots.map((slot) =>
-            publicClient.readContract({
-              address: CONTRACT_ADDRESSES.kovaVault,
-              abi: KOVA_VAULT_ABI,
-              functionName: "getStrategyBuckets",
-              args: [address, slot.strategyId],
-            })
-          )
+        const outerStrategiesSlot = keccak256(
+          encodeAbiParameters(parseAbiParameters("address, uint256"), [
+            address,
+            3n,
+          ])
         );
+
+        const [bucketResults, weightResults] = await Promise.all([
+          Promise.allSettled(
+            activeSlots.map((slot) =>
+              publicClient.readContract({
+                address: CONTRACT_ADDRESSES.kovaVault,
+                abi: KOVA_VAULT_ABI,
+                functionName: "getStrategyBuckets",
+                args: [address, slot.strategyId],
+              })
+            )
+          ),
+          Promise.allSettled(
+            activeSlots.map(async (slot) => {
+              const structBase = BigInt(
+                keccak256(
+                  encodeAbiParameters(
+                    parseAbiParameters("uint256, bytes32"),
+                    [BigInt(slot.strategyId), outerStrategiesSlot]
+                  )
+                )
+              );
+              const [w0, w1, w2] = await Promise.all([
+                publicClient.getStorageAt({
+                  address: CONTRACT_ADDRESSES.kovaVault,
+                  slot: toHex(structBase + 4n, { size: 32 }),
+                }),
+                publicClient.getStorageAt({
+                  address: CONTRACT_ADDRESSES.kovaVault,
+                  slot: toHex(structBase + 5n, { size: 32 }),
+                }),
+                publicClient.getStorageAt({
+                  address: CONTRACT_ADDRESSES.kovaVault,
+                  slot: toHex(structBase + 6n, { size: 32 }),
+                }),
+              ]);
+              return [w0 ?? null, w1 ?? null, w2 ?? null] as const;
+            })
+          ),
+        ]);
+
         activeSlots.forEach((slot, idx) => {
           const settled = bucketResults[idx];
           if (settled.status === "fulfilled" && Array.isArray(settled.value)) {
@@ -2796,6 +2870,18 @@ export function useKovaVault() {
             pushUniquePair(auxPairs, h0, CONTRACT_ADDRESSES.kovaVault);
             pushUniquePair(auxPairs, h1, CONTRACT_ADDRESSES.kovaVault);
             pushUniquePair(auxPairs, h2, CONTRACT_ADDRESSES.kovaVault);
+          }
+
+          const settledWeights = weightResults[idx];
+          if (settledWeights.status === "fulfilled") {
+            const [raw0, raw1, raw2] = settledWeights.value;
+            const w0 = normalizeHandle(raw0);
+            const w1 = normalizeHandle(raw1);
+            const w2 = normalizeHandle(raw2);
+            slotWeightHandles[slot.strategyId] = [w0, w1, w2];
+            pushUniquePair(auxPairs, w0, CONTRACT_ADDRESSES.kovaVault);
+            pushUniquePair(auxPairs, w1, CONTRACT_ADDRESSES.kovaVault);
+            pushUniquePair(auxPairs, w2, CONTRACT_ADDRESSES.kovaVault);
           }
         });
       }
@@ -2858,6 +2944,10 @@ export function useKovaVault() {
         number,
         [number, number, number]
       > = {};
+      const nextStrategyTargetWeightsBps: Record<
+        number,
+        [number, number, number]
+      > = { ...strategyTargetWeightsBps };
       for (const slot of rawStrategySlots) {
         if (!slot.active) continue;
         const rawAlloc = lookupDecryptedValue(decoded, slot.allocatedHandle);
@@ -2882,6 +2972,25 @@ export function useKovaVault() {
             nextStrategyBucketBalances[slot.strategyId] = [b0, b1, b2];
           }
         }
+
+        const weightHandles = slotWeightHandles[slot.strategyId];
+        if (weightHandles) {
+          const w0 = lookupDecryptedValue(decoded, weightHandles[0]);
+          const w1 = lookupDecryptedValue(decoded, weightHandles[1]);
+          const w2 = lookupDecryptedValue(decoded, weightHandles[2]);
+          if (
+            w0 !== undefined &&
+            w1 !== undefined &&
+            w2 !== undefined &&
+            w0 + w1 + w2 > 0n
+          ) {
+            nextStrategyTargetWeightsBps[slot.strategyId] = [
+              Number(w0),
+              Number(w1),
+              Number(w2),
+            ];
+          }
+        }
       }
 
       setCUsdcBalance(nextCUsdc);
@@ -2889,6 +2998,7 @@ export function useKovaVault() {
       setBuckets(nextBuckets);
       setStrategyBalances(nextStrategyBalances);
       setStrategyBucketBalances(nextStrategyBucketBalances);
+      setStrategyTargetWeightsBps(nextStrategyTargetWeightsBps);
       setHasDecryptedSession(true);
 
       const ledgerPatch: Parameters<typeof patchDecryptedLedger>[1] = {
@@ -2896,6 +3006,7 @@ export function useKovaVault() {
         unallocatedCash: nextUnallocatedCash,
         buckets: nextBuckets,
         strategyBalances: nextStrategyBalances,
+        strategyTargetWeightsBps: nextStrategyTargetWeightsBps,
       };
 
       const rawWS = lookupDecryptedValue(decoded, auxiliaryHandles.wSavings);
@@ -2981,6 +3092,7 @@ export function useKovaVault() {
     publicClient,
     rawAutoPaySlots,
     rawStrategySlots,
+    strategyTargetWeightsBps,
     zama,
   ]);
 
