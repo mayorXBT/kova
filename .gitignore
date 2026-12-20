@@ -1,0 +1,63 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment files
+.env
+.env.local
+.env.*.local
+contracts/.env
+web/.env
+web/.env.local
+bot/.env
+
+# Next.js / Frontend
+web/.next/
+web/out/
+.next/
+out/
+.vercel
+*.tsbuildinfo
+
+# Hardhat / Solidity
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+contracts/fhevmTemp/
+artifacts/
+cache/
+typechain-types/
+coverage/
+coverage.json
+
+# Bot build & runtime state
+bot/dist/
+bot/data/
+dist/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local video production & scratch assets (excluded from public/judge repo)
+kova-video/
+video-assets/
+video-breakdown/
+
+# Private responsible security disclosures (kept confidential until coordinated release)
+ZAMA_BUG_BOUNTY_DISCLOSURE.md
+Kova-Zama-Bug-Bounty-Disclosure.pdf
+contracts/test/UpstreamDisclosure.poc.test.ts
+contracts/contracts/mocks/DisclosurePoCHarness.sol

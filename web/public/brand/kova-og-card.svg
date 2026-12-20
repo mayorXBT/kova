@@ -1,0 +1,43 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="kovaOgGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(960 120) rotate(135) scale(640 480)">
+      <stop stop-color="#F5F5F7" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#0A0A0A" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="kovaOgGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#242428" stroke-width="0.75" stroke-opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="#0A0A0A"/>
+  <rect width="1200" height="630" fill="url(#kovaOgGrid)"/>
+  <rect width="1200" height="630" fill="url(#kovaOgGlow)"/>
+
+  <!-- Architectural Inner Frame -->
+  <rect x="36" y="36" width="1128" height="558" rx="24" fill="#0F0F10" fill-opacity="0.82" stroke="#242428" stroke-width="1.5"/>
+
+  <!-- Subtle Watermark Key Squircle on Right -->
+  <g transform="translate(815 110) scale(5.9)" opacity="0.045">
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M18 8H38C43.523 8 48 12.477 48 18V38C48 43.523 43.523 48 38 48H18C12.477 48 8 43.523 8 38V18C8 12.477 12.477 8 18 8ZM23 28L40 16.5V39.5L23 28Z" fill="#F5F5F7"/>
+  </g>
+
+  <!-- Primary Brand Lockup -->
+  <g transform="translate(88 104)">
+    <g transform="scale(1.15)">
+      <path fill-rule="evenodd" clip-rule="evenodd" d="M18 8H38C43.523 8 48 12.477 48 18V38C48 43.523 43.523 48 38 48H18C12.477 48 8 43.523 8 38V18C8 12.477 12.477 8 18 8ZM23 28L40 16.5V39.5L23 28Z" fill="#F5F5F7"/>
+    </g>
+    <text x="74" y="46" fill="#F5F5F7" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="600" letter-spacing="-1.6">Kova</text>
+  </g>
+
+  <!-- Display Headline -->
+  <text x="96" y="316" fill="#F5F5F7" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="68" font-weight="500" letter-spacing="-2.4">Private vaults on autopilot.</text>
+
+  <!-- Subheadline -->
+  <text x="96" y="378" fill="#8E8E93" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" letter-spacing="-0.3">Encrypted balances, blind rebalancing, and recurring auto-pay on BNB Chain.</text>
+
+  <!-- Bottom Divider + Spec Bar -->
+  <line x1="96" y1="494" x2="1104" y2="494" stroke="#242428" stroke-width="1.25"/>
+  <circle cx="104" cy="536" r="5" fill="#34D399"/>
+  <text x="122" y="542" fill="#8E8E93" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="500">ZAMA FHEVM  ·  ERC-7984  ·  BNB SMART CHAIN</text>
+  <text x="1104" y="542" text-anchor="end" fill="#F5F5F7" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="500">euint64</text>
+</svg>

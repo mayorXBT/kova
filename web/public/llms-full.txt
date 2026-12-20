@@ -1,0 +1,83 @@
+# Kova: Full Technical Reference for LLMs & AI Search Engines
+
+> Canonical URL: https://kova.ghoste.trade
+> Author: Mayor Zeke (mayor@ghoste.trade), Ghoste Trade Labs (Colosseum privacy track winner)
+> Version: KovaVault v4 (BNB Smart Chain Testnet, Chain ID 97)
+> Whitepaper PDF: https://kova.ghoste.trade/Kova-Whitepaper.pdf
+
+## 1. Executive Summary
+
+Kova is a non-custodial confidential vault protocol for automated portfolio management and principal-guarded recurring payments on BNB Smart Chain. Built with Zama FHEVM and the ERC-7984 confidential token standard (`cUSDC`), Kova decouples public liveness (cadence scheduling and permissionless keeper execution) from private state and policy (balances, strategy weights, drift tolerances, oracle trigger prices, auto-pay amounts, and principal floors).
+
+Every state transition in `KovaVault` executes with constant control flow via Branchless Homomorphic Portfolio Execution (BHPE). External keepers, RPC operators, and block explorers cannot read balances, infer strategy allocations, or distinguish an active rebalance or payout from an encrypted no-op.
+
+## 2. Two-Layer Confidential Vault Accounting
+
+Each vault owner `u` maintains two encrypted layers in `euint64` (6-decimal `cUSDC` units):
+
+1. **Liquid Vault Layer:**
+   - `unallocatedCash` (`C_u`): All `deposit()` inflows land directly in encrypted Vault Cash rather than automatically entering a strategy.
+   - Legacy 3-bucket positions (`savings`, `investments`, `spending`): `b_u = (b_0, b_1, b_2)`.
+   - Liquid Balance: `L_u = C_u + b_0 + b_1 + b_2`.
+2. **Isolated Multi-Strategy Layer (`MAX_STRATEGIES = 8`):**
+   - Up to 8 independent strategy slots (`strategyId` 0..7).
+   - Each active slot stores encrypted `allocatedBalance` (`A_{u,s}`), encrypted 3-bucket vector `buckets[0..2]`, encrypted `targetWeightsBps[0..2]` (IF weights), encrypted `elseWeightsBps[0..2]` (ELSE fallback weights), encrypted `driftThresholdBps`, encrypted `conditionThresholdCents`, public `cadenceSeconds`, and optional Chainlink `conditionAsset` + `conditionOp`.
+   - Aggregate strategy allocation: `totalStrategyAllocated` (`A_u^tot`).
+   - Total Confidential Equity: `E_u = L_u + A_u^tot`.
+
+Fund movement functions:
+- `deposit(encAmount, inputProof)`: Transfers encrypted `cUSDC` via ERC-7984 into `unallocatedCash`.
+- `allocateToStrategy(strategyId, encryptedAmount, inputProof)`: Moves encrypted funds from `unallocatedCash` into slot `strategyId` with branchless guard `actual = FHE.select(FHE.le(amount, curCash), amount, 0)`. Total equity `E_u` is strictly conserved.
+- `deallocateFromStrategy(strategyId, encryptedAmount, inputProof)`: Pulls encrypted funds from slot `strategyId` back to `unallocatedCash`. Total equity `E_u` is strictly conserved.
+- `withdraw(bucketIndex, encAmount, inputProof)`: Withdraws from Savings (`0`), Investments (`1`), Spending (`2`), or Vault Cash (`3`), subject to balance and optional Spend-Only-Profits floor checks.
+
+## 3. Branchless Homomorphic Rebalancing & Encrypted Chainlink IF/ELSE
+
+- **Basis-Point Denominator:** `BPS_DENOMINATOR = 10_000`.
+- **Safe Balance Ceiling:** `MAX_SAFE_BALANCE = type(uint64).max / 10_000 = 1,844,674,407,370,955` (~$1.8446B cUSDC), preventing modular `uint64` wrap-around in fixed-point products.
+- **Homomorphic Simplex Weight Validation:** Before storing any weight vector `(w0, w1, w2)`, Kova verifies `(w0 <= 10_000) && (w1 <= 10_000) && (w2 <= 10_000) && (w0 + w1 + w2 == 10_000)` over ciphertexts and commits via `FHE.select(validWeights, raw, fallback)`.
+- **Conservation-Preserving Target Allocator:**
+  - `r0 = (S * w0) / 10_000`, `r1 = (S * w1) / 10_000`
+  - `t0 = min(r0, S)`
+  - `t1 = min(r1, S - t0)`
+  - `t2 = (S - t0) - t1`
+  - Guarantees `t0 + t1 + t2 == S` identically with zero underflow and at most 2 base units ($0.000002 cUSDC) rounding remainder absorbed into `t2`.
+- **Division-Free L-Infinity Drift Predicate:**
+  - `maxDrift = max(|b0 - t0|, |b1 - t1|, |b2 - t2|)`
+  - `shouldRebalance = (maxDrift * 10_000) > (S * driftThresholdBps)`
+- **Encrypted Chainlink IF/ELSE Oracle Evaluation (`setStrategyCondition` / `executeStrategyRebalance`):**
+  - Reads live 8-decimal Chainlink `IAggregatorV3.latestRoundData()` for `BNB/USD` (1), `BTC/USD` (2), or `ETH/USD` (3).
+  - Scales to 2-decimal USD cents `priceCents = uint64(uint256(answer) / 1e6)` and trivially encrypts it.
+  - Evaluates `condMet = FHE.gt(encPrice, conditionThresholdCents)` or `FHE.lt(...)`.
+  - Selects active target weights via `FHE.select(condMet, targetWeightsBps, elseWeightsBps)` without revealing the trigger price or which branch fired.
+
+## 4. Spend-Only-Profits & Dual-Source Waterfall Auto-Pay
+
+- **Spend-Only-Profits (`setSpendOnlyProfits`):** Stores encrypted `principalFloor` (`F_u`). On any withdrawal or Auto-Pay execution, computes `profitAvailable = FHE.select(E_u > F_u, E_u - F_u, 0)` and blocks outflows exceeding `profitAvailable` by transferring encrypted `0` silently.
+- **Auto-Pay (`configureAutoPay` / `executeAutoPay`):** Supports up to `MAX_AUTOPAY_RULES = 5` recurring rules per vault. Draws from `spending` bucket first, falls back to `unallocatedCash` if `spending < amount`, enforces `spendOnlyProfits` when enabled, and executes `cUSDC.confidentialTransfer(recipient, actualAmount)`.
+
+## 5. Blind Keepers & Zero-Leak Event Schema
+
+- Keepers discover due work via `checkVaultAutomation(owner)` and `checkAllStrategies(owner)` (8-bit due strategy bitmask) across the O(1) `_automatedVaults` registry.
+- Every state change emits a single uniform event:
+  `event VaultEvent(bytes32 indexed vaultHash, uint8 indexed eventType, uint64 timestamp);`
+- `vaultHash = keccak256(abi.encodePacked("KOVA_VAULT_V1", block.chainid, address(this), owner))`
+- The Telegram alert bot (`@KovaZAMAbot`) subscribes strictly to `VaultEvent` logs by `vaultHash` and never accesses decryption keys or plaintext numbers.
+
+## 6. Verified Invariants (18/18 Hardhat FHEVM Tests)
+
+- **I1 (Conservation of Equity):** Internal allocate, deallocate, split, and rebalance operations preserve `E_u' == E_u`.
+- **I2 (Strategy-Sum Consistency):** `totalStrategyAllocated == sum(allocatedBalance_s)` and `sum(buckets_s) == allocatedBalance_s`.
+- **I3 (Simplex Weight Validity):** Every stored IF and ELSE weight vector satisfies `w_i <= 10_000` and `sum(w_i) == 10_000`.
+- **I4 (Underflow Immunity):** No `euint64` subtraction wraps below 0 on valid or adversarial inputs.
+- **I5 (Principal Floor Integrity):** With `spendOnlyProfits` active, no outflow reduces total equity below `principalFloor`.
+- **I6 (Constant Control Flow):** Execution path and revert behavior are independent of all ciphertext values.
+
+## 7. Live Deployment (BNB Smart Chain Testnet, Chain ID 97)
+
+- `TestUSDC`: `0xE656D84d5F390A42372DFdbe74360652e767B3C5`
+- `ConfidentialUSDC` (`cUSDC`, ERC-7984): `0x52eFc05c8701cB1772b7F50329C45486dC31fE03`
+- `KovaVault` v4: `0x80DbbE2360dFa1a3140534d1Bc5fAF8BC54B00e5` (deploy block `148962138`)
+- Chainlink `BNB/USD`: `0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526`
+- Chainlink `BTC/USD`: `0x5741306c21795FdCBb9b265Ea0255F499DFe515C`
+- Chainlink `ETH/USD`: `0x143db3CEEfbdfe5631aDD3E50f7614B6ba708BA7`

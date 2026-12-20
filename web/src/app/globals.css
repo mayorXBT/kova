@@ -1,0 +1,329 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-kova-canvas: #0B0D10;
+  --color-kova-card: #14171D;
+  --color-kova-card-elevated: #1A1E26;
+  --color-kova-border: #232832;
+  --color-kova-accent: #2DD4BF;
+  --color-kova-amber: #F59E0B;
+  --color-kova-text: #F8FAFC;
+  --color-kova-muted: #94A3B8;
+
+  --font-display: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: #0B0D10;
+    color: #F8FAFC;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #27272a transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: #27272a;
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #3a3a3f;
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  body {
+    background-color: #0B0D10;
+    color: #F8FAFC;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+}
+
+/* Custom range slider styling for Kova dark fintech UI */
+input[type="range"].kova-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #232832;
+  outline: none;
+}
+
+input[type="range"].kova-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #2DD4BF;
+  border: 2px solid #0B0D10;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.35);
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].kova-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].kova-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #2DD4BF;
+  border: 2px solid #0B0D10;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.35);
+}
+
+/* Subtle dot grid for hero background */
+.kova-grid-bg {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Editorial landing theme: crisp neo-grotesque Inter + JetBrains Mono */
+.landing-inter {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.landing-inter h1,
+.landing-inter h2,
+.landing-inter h3,
+.landing-inter h4,
+.landing-inter h5,
+.landing-inter h6 {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.landing-mono {
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Monochrome diagonal ribbed architectural surface for hero showcase */
+.kova-ribbed-bg {
+  background-color: #0e0e10;
+  background-image:
+    radial-gradient(85% 75% at 20% 10%, rgba(255, 255, 255, 0.04) 0%, transparent 55%),
+    repeating-linear-gradient(
+      58deg,
+      #0c0c0d 0px,
+      #0c0c0d 22px,
+      #161618 22px,
+      #1d1d20 28px,
+      #111113 32px,
+      #0a0a0a 52px
+    );
+}
+
+/* Monochrome sculpted obsidian sweep for vault showcase */
+.kova-sculpted-arc {
+  background-color: #0a0a0a;
+  background-image:
+    radial-gradient(65% 80% at 75% 15%, rgba(255, 255, 255, 0.045) 0%, transparent 62%),
+    linear-gradient(135deg, #0a0a0a 0%, #141416 50%, #0a0a0a 100%);
+}
+
+/* Monochrome studio surface for auto-pay showcase */
+.kova-ribbon-sweep {
+  background-color: #0a0a0a;
+  background-image:
+    radial-gradient(55% 110% at 50% 45%, rgba(255, 255, 255, 0.035) 0%, transparent 60%),
+    linear-gradient(125deg, #0a0a0a 0%, #141416 52%, #0a0a0a 100%);
+}
+
+@keyframes kova-pulse-ring {
+  0%, 100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.15;
+    transform: scale(2);
+  }
+}
+
+.kova-endpoint-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kova-pulse-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Smooth infinite partner & integration marquee */
+@keyframes kova-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.kova-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: kova-marquee-scroll 34s linear infinite;
+}
+
+.kova-marquee:hover .kova-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Smooth #FA7029 left-to-right text fill on hover for nav & footer links */
+.kova-link-fill {
+  display: inline-block;
+  background-image: linear-gradient(
+    90deg,
+    #fa7029 0%,
+    #fa7029 50%,
+    #8e8e93 50%,
+    #8e8e93 100%
+  );
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transition: background-position 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kova-link-fill:hover,
+.kova-link-fill:focus-visible {
+  background-position: 0% 0;
+}
+
+.kova-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.kova-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Clean Light Mode surface overrides for /app toggled from the profile menu */
+html.kova-light {
+  color-scheme: light;
+  background-color: #f4f4f6;
+  color: #111112;
+}
+
+html.kova-light body {
+  background-color: #f4f4f6;
+  color: #111112;
+}
+
+html.kova-light .bg-\[\#0F0F10\],
+html.kova-light .bg-\[\#0F0F10\]\/95,
+html.kova-light .bg-\[\#0F0F10\]\/70,
+html.kova-light .bg-\[\#0F0F10\]\/60 {
+  background-color: #f4f4f6 !important;
+}
+
+html.kova-light .bg-\[\#171718\],
+html.kova-light .bg-\[\#141416\],
+html.kova-light .bg-\[\#121214\],
+html.kova-light .bg-\[\#1E1E21\]\/90 {
+  background-color: #ffffff !important;
+}
+
+html.kova-light .bg-\[\#27272A\],
+html.kova-light .bg-\[\#232326\],
+html.kova-light .bg-\[\#1C1C20\],
+html.kova-light .bg-\[\#1C1C1F\],
+html.kova-light .bg-\[\#1A1A1D\] {
+  background-color: #e9e9ee !important;
+}
+
+html.kova-light .border-\[\#262629\],
+html.kova-light .border-\[\#232326\],
+html.kova-light .border-\[\#2E2E32\],
+html.kova-light .border-\[\#3A3A3F\],
+html.kova-light .divide-\[\#232326\] > :not(:last-child),
+html.kova-light .divide-\[\#262629\] > :not(:last-child) {
+  border-color: #e2e2e7 !important;
+}
+
+html.kova-light .text-\[\#F5F5F7\] {
+  color: #111112 !important;
+}
+
+html.kova-light .text-\[\#8E8E93\] {
+  color: #52525b !important;
+}
+
+html.kova-light .text-\[\#71717A\] {
+  color: #71717a !important;
+}
+
+html.kova-light .bg-\[\#F4F4F5\] {
+  background-color: #111112 !important;
+  color: #ffffff !important;
+}
+
+html.kova-light .bg-\[\#F4F4F5\]:hover {
+  background-color: #27272a !important;
+}
+
+html.kova-light .text-\[\#111112\].bg-\[\#F4F4F5\],
+html.kova-light .bg-\[\#F4F4F5\] .text-\[\#111112\] {
+  color: #ffffff !important;
+}
+
+/* Circular ink-wipe View Transition for dark/light theme toggle */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kova-endpoint-pulse {
+    animation: none;
+  }
+
+  .kova-marquee-track {
+    animation: none;
+  }
+
+  .kova-link-fill {
+    transition: none;
+  }
+}

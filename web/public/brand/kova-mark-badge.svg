@@ -1,0 +1,7 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="512" height="512" rx="116" fill="#0F0F10"/>
+  <rect x="3" y="3" width="506" height="506" rx="113" stroke="#262629" stroke-width="6"/>
+  <g transform="translate(256 256) scale(6.8) translate(-28 -28)">
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M18 8H38C43.523 8 48 12.477 48 18V38C48 43.523 43.523 48 38 48H18C12.477 48 8 43.523 8 38V18C8 12.477 12.477 8 18 8ZM23 28L40 16.5V39.5L23 28Z" fill="#F5F5F7"/>
+  </g>
+</svg>

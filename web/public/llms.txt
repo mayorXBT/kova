@@ -1,0 +1,47 @@
+# Kova
+
+> Kova is a non-custodial confidential vault protocol on BNB Smart Chain built by Ghoste Trade Labs (Colosseum privacy track winner). Powered by Zama FHEVM and ERC-7984 (cUSDC), Kova enables two-layer encrypted Vault Cash and multi-strategy allocation, blind keeper-triggered rebalancing with encrypted Chainlink IF/ELSE rules, Spend-Only-Profits principal protection, recurring encrypted Auto-Pay, and zero-leak Telegram alerts.
+
+- Canonical URL: https://kova.ghoste.trade
+- Author / Maintainer: Mayor Zeke (mayor@ghoste.trade), Ghoste Trade Labs
+- Network: BNB Smart Chain Testnet (Chain ID 97)
+- Active Protocol Version: KovaVault v4 (`0x80DbbE2360dFa1a3140534d1Bc5fAF8BC54B00e5`)
+- Full Technical Reference: https://kova.ghoste.trade/llms-full.txt
+- Academic Whitepaper (PDF): https://kova.ghoste.trade/Kova-Whitepaper.pdf
+
+## Core Protocol Pages
+
+- [Landing Page](https://kova.ghoste.trade/): Overview of Kova confidential vaults, interactive privacy explorer preview, and core protocol capabilities.
+- [Vault Application](https://kova.ghoste.trade/app): Live BSC Testnet interface for wrapping TestUSDC to ERC-7984 cUSDC, depositing into Vault Cash, creating up to 8 encrypted strategies, configuring Chainlink IF/ELSE rules, setting Auto-Pay, and linking Telegram alerts.
+- [Protocol Whitepaper (PDF)](https://kova.ghoste.trade/Kova-Whitepaper.pdf): Formal specification of Branchless Homomorphic Portfolio Execution (BHPE), conservation proofs, overflow bounds, and protocol invariants.
+- [Zama FHEVM & ERC-7984 Security Audit & Ecosystem Report (PDF)](https://kova.ghoste.trade/Kova-Zama-Security-Report.pdf): White-hat source audit of upstream @openzeppelin/confidential-contracts@0.5.3 (3 High, 5 Medium) and @fhevm/solidity@0.11.1 (2 Medium), KovaVault v4 -> v4.1 hardening (all 5 Medium findings fixed), @zama-fhe/relayer-sdk@0.4.1 & Chain 97 DX findings, and open-source FHEVaultMath.sol library (26/26 Hardhat FHEVM tests passing).
+- [Roadmap](https://kova.ghoste.trade/roadmap): Protocol roadmap from live KovaVault v4 on BSC Testnet to audited Mainnet, Confidential Yield, Kova MCP Server, AI Strategy Copilot, and policy-bounded AI agent vaults.
+- [Brand Assets](https://kova.ghoste.trade/assets): Official Kova Key Squircle logo marks, obsidian color palette, and typography guidelines.
+
+## Documentation
+
+- [Introduction](https://kova.ghoste.trade/docs): Why public smart contracts leak financial policy and how Kova runs automation over Zama FHE ciphertexts.
+- [Quickstart](https://kova.ghoste.trade/docs/quickstart): End-to-end walkthrough for minting TestUSDC, wrapping to cUSDC, depositing to Vault Cash, and funding encrypted strategies on BSC Testnet.
+- [Architecture](https://kova.ghoste.trade/docs/architecture): Two-layer Vault Cash and isolated multi-strategy slot accounting, ERC-7984 custody, and Zama FHEVM coprocessor execution.
+- [What Stays Encrypted](https://kova.ghoste.trade/docs/confidentiality): Complete matrix of encrypted euint64 state versus standard public EVM metadata.
+- [Public vs. Owner View](https://kova.ghoste.trade/docs/privacy-toggle): How BscScan observers see opaque ciphertext handles while owners decrypt via EIP-712 re-encryption.
+- [Private Salary Splitter](https://kova.ghoste.trade/docs/salary-splitter): Encrypted 3-bucket splitting with homomorphic simplex weight validation.
+- [Blind Rebalancing](https://kova.ghoste.trade/docs/blind-rebalancing): Constant-control-flow L-infinity drift checks, permissionless keepers, and encrypted Chainlink IF/ELSE conditional rules.
+- [Auto-Pay & Profit Lock](https://kova.ghoste.trade/docs/autopay): Dual-source waterfall recurring payments and Spend-Only-Profits principal floor enforcement.
+- [Smart Contracts (BSC Testnet)](https://kova.ghoste.trade/docs/contracts): Deployed contract addresses, Chainlink feeds, and function signatures on Chain 97.
+- [Zero-Leak Telegram Alerts](https://kova.ghoste.trade/docs/telegram-alerts): Linking pseudonymous bytes32 vaultHash identifiers to @KovaZAMAbot with zero balance leakage.
+- [Security Audit](https://kova.ghoste.trade/docs/security): Homomorphic arithmetic safety, ReentrancyGuard protections, formal invariants, and documented bounds.
+
+## Legal
+
+- [Privacy Policy](https://kova.ghoste.trade/privacy): On-chain FHE confidentiality model, public EVM metadata, and minimal bot storage.
+- [Terms of Use](https://kova.ghoste.trade/terms): Non-custodial testnet terms and smart contract usage disclosures.
+
+## Live Smart Contracts (BNB Smart Chain Testnet, Chain ID 97)
+
+- `TestUSDC`: `0xE656D84d5F390A42372DFdbe74360652e767B3C5`
+- `ConfidentialUSDC` (`cUSDC`, ERC-7984): `0x52eFc05c8701cB1772b7F50329C45486dC31fE03`
+- `KovaVault` v4: `0x80DbbE2360dFa1a3140534d1Bc5fAF8BC54B00e5`
+- Chainlink `BNB/USD`: `0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526`
+- Chainlink `BTC/USD`: `0x5741306c21795FdCBb9b265Ea0255F499DFe515C`
+- Chainlink `ETH/USD`: `0x143db3CEEfbdfe5631aDD3E50f7614B6ba708BA7`

@@ -1,0 +1,16 @@
+{
+  "network": "bscTestnet",
+  "chainId": 97,
+  "deployer": "0x873668c4047D64a648720f030165F7438D5BB742",
+  "deployedAt": "2026-12-17T07:25:40.440Z",
+  "contracts": {
+    "TestUSDC": "0xE656D84d5F390A42372DFdbe74360652e767B3C5",
+    "ConfidentialUSDC": "0x52eFc05c8701cB1772b7F50329C45486dC31fE03",
+    "KovaVault": "0x80DbbE2360dFa1a3140534d1Bc5fAF8BC54B00e5"
+  },
+  "transactions": {
+    "TestUSDC": "reused",
+    "ConfidentialUSDC": "0xb46ae5c0034c4e8bb0ad8185171eb1e05fb98bc5a784051f84e233070bf8a259",
+    "KovaVault": "0xb44ececed5635c69d3715230d114af7c4cf876c9f94cb7f018800c9252e43d62"
+  }
+}

@@ -1,0 +1,6 @@
+<svg width="880" height="256" viewBox="0 0 220 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <g transform="translate(4 4)">
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M18 8H38C43.523 8 48 12.477 48 18V38C48 43.523 43.523 48 38 48H18C12.477 48 8 43.523 8 38V18C8 12.477 12.477 8 18 8ZM23 28L40 16.5V39.5L23 28Z" fill="#F5F5F7"/>
+  </g>
+  <text x="68" y="45" fill="#F5F5F7" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="600" letter-spacing="-1.6">Kova</text>
+</svg>
