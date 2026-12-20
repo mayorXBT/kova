@@ -1,6 +1,50 @@
-# Kova
+<div align="center">
 
-**Private vaults on autopilot.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./web/public/brand/kova-mark-white.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./web/public/brand/kova-mark-black.svg" />
+  <img src="./web/public/brand/kova-mark-white.svg" alt="Kova Logo" width="56" height="56" />
+</picture>
+
+<h1>Kova</h1>
+
+<p><strong>Private vaults on autopilot. Deposit into encrypted Vault Cash, allocate across up to 8 FHE strategies, and rebalance blindly on BNB Chain.</strong></p>
+
+<p>
+  <img src="https://img.shields.io/badge/network-BNB%20Testnet%20(97)-F0B90B?style=flat&logo=binance&logoColor=111111&labelColor=1F1F23" alt="BNB Chain Testnet 97" />
+  <img src="https://img.shields.io/badge/privacy-Zama%20FHEVM-FA7029?style=flat&labelColor=1F1F23" alt="Zama FHEVM" />
+  <img src="https://img.shields.io/badge/standard-ERC--7984%20cUSDC-2563EB?style=flat&labelColor=1F1F23" alt="ERC-7984 cUSDC" />
+  <img src="https://img.shields.io/badge/oracles-Chainlink%20Feeds-375BD2?style=flat&logo=chainlink&logoColor=white&labelColor=1F1F23" alt="Chainlink Feeds" />
+  <img src="https://img.shields.io/badge/FHEVM%20tests-26%2F26%20passing-10B981?style=flat&labelColor=1F1F23" alt="26/26 Hardhat FHEVM tests passing" />
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/contracts-Solidity%200.8.27-363636?style=flat&logo=solidity&logoColor=white&labelColor=1F1F23" alt="Solidity 0.8.27" />
+  <img src="https://img.shields.io/badge/frontend-Next.js%2015-000000?style=flat&logo=nextdotjs&logoColor=white&labelColor=1F1F23" alt="Next.js 15" />
+  <img src="https://img.shields.io/badge/web3-wagmi%20%2B%20viem-6366F1?style=flat&labelColor=1F1F23" alt="wagmi + viem" />
+  <img src="https://img.shields.io/badge/motion-GSAP-88CE02?style=flat&logo=greensock&logoColor=111111&labelColor=1F1F23" alt="GSAP" />
+  <a href="https://t.me/KovaZAMAbot"><img src="https://img.shields.io/badge/alerts-%40KovaZAMAbot-26A5E4?style=flat&logo=telegram&logoColor=white&labelColor=1F1F23" alt="@KovaZAMAbot" /></a>
+</p>
+
+<br />
+
+<p>
+  <a href="https://kova.ghoste.trade/app">
+    <img src="./web/public/brand/kova-app-preview.png" alt="Kova Confidential Vault Dashboard Preview" width="900" />
+  </a>
+</p>
+
+<p>
+  <a href="./Kova-Whitepaper.pdf"><strong>Whitepaper (PDF)</strong></a> &nbsp;·&nbsp;
+  <a href="./Kova-Zama-Security-Report.pdf"><strong>Security Audit (PDF)</strong></a> &nbsp;·&nbsp;
+  <a href="./contracts/contracts/libraries/FHEVaultMath.sol"><strong>FHEVaultMath.sol</strong></a> &nbsp;·&nbsp;
+  <a href="./ROADMAP.md"><strong>Roadmap</strong></a> &nbsp;·&nbsp;
+  <a href="https://t.me/KovaZAMAbot"><strong>@KovaZAMAbot</strong></a>
+</p>
+
+</div>
+
+---
 
 Kova is a non-custodial confidential vault protocol on BNB Smart Chain Testnet (`chainId: 97`), built by **Mayor Zeke** (`mayor@ghoste.trade`) at **Ghoste Trade Labs** (Colosseum privacy track winner, `https://kova.ghoste.trade`) for the **BNB Privacy Hackathon (Zama Confidential Onchain Finance Track)**. Powered by Zama FHEVM and ERC-7984 (`cUSDC`), `KovaVault` v4 implements **Branchless Homomorphic Portfolio Execution (BHPE)** over a 2-layer Vault Cash and Multi-Strategy design: deposits land in encrypted Vault Cash (`unallocatedCash`), and users allocate from there into up to 8 independent encrypted strategies with **encrypted Chainlink `IF / ELSE` conditional rules**, blind keeper rebalancing, recurring Auto-Pay, and Spend-Only-Profits principal protection while every balance, weight, drift threshold, trigger price, and payout amount stays encrypted onchain.
 
