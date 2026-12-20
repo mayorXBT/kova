@@ -101,7 +101,7 @@ function FooterGlobe() {
       mapBaseBrightness: 0.06,
       baseColor: [0.16, 0.16, 0.18],
       markerColor: [0.98, 0.44, 0.16],
-      glowColor: [0.14, 0.14, 0.16],
+      glowColor: [0.34, 0.16, 0.07],
       markers: GLOBE_MARKERS,
       opacity: 0.95,
     });
@@ -203,7 +203,7 @@ export function KovaFooter() {
                 href="https://ghoste.trade"
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-[#A855F7] underline decoration-[#A855F7]/45 underline-offset-4 transition-colors hover:text-[#C084FC] hover:decoration-[#C084FC]"
+                className="font-medium text-[#FA7029] underline decoration-[#FA7029]/45 underline-offset-4 transition-colors hover:text-[#FF8547] hover:decoration-[#FF8547]"
               >
                 Ghoste Trade Labs (Colosseum privacy track winner)
               </a>

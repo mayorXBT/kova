@@ -636,10 +636,10 @@ export function KovaHeroShowcase({ mode, onModeChange }: KovaHeroShowcaseProps) 
               <MagneticButton>
                 <Link
                   href="/app"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-6 py-2.5 text-[14px] font-medium text-[#0A0A0A] transition-colors hover:bg-neutral-200"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-[#FA7029]/35 bg-white px-6 py-2.5 text-[14px] font-medium text-[#0A0A0A] shadow-[0_0_24px_rgba(250,112,41,0.16)] transition-all hover:bg-neutral-100 hover:shadow-[0_0_32px_rgba(250,112,41,0.28)]"
                 >
                   <span>Open Vault</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-3.5 w-3.5 text-[#FA7029] transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </MagneticButton>
             </span>

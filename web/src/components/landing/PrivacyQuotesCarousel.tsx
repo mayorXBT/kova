@@ -358,7 +358,7 @@ export function PrivacyQuotesCarousel() {
       <div className="flex min-h-[132px] items-center justify-center sm:min-h-[144px]">
         <blockquote
           ref={quoteRef}
-          className="text-[21px] font-normal leading-[1.36] tracking-[-0.02em] text-white sm:text-[27px] will-change-transform"
+          className="text-[21px] font-normal leading-[1.36] tracking-[-0.02em] text-[#FA7029] sm:text-[27px] will-change-transform"
         >
           “{current.quote}”
         </blockquote>
@@ -397,7 +397,7 @@ export function PrivacyQuotesCarousel() {
               href={current.xUrl}
               target="_blank"
               rel="noreferrer"
-              className="landing-mono text-[12px] text-[#8E8E93] transition-colors hover:text-white"
+              className="landing-mono text-[12px] text-[#FA7029]/90 transition-colors hover:text-[#FA7029]"
             >
               {current.handle}
             </a>
@@ -410,7 +410,7 @@ export function PrivacyQuotesCarousel() {
       <div className="mt-7 h-px w-40 overflow-hidden rounded-full bg-[#242428]">
         <div
           ref={progressRef}
-          className="h-full w-full origin-left scale-x-0 bg-white/70"
+          className="h-full w-full origin-left scale-x-0 bg-[#FA7029]"
         />
       </div>
 
@@ -452,8 +452,8 @@ export function PrivacyQuotesCarousel() {
                 }
                 className={`relative h-9 w-9 overflow-hidden rounded-full border-2 ring-2 ring-[#0A0A0A] transition-opacity duration-200 will-change-transform cursor-pointer ${
                   isActive
-                    ? "scale-110 border-white opacity-100 grayscale-0"
-                    : "border-[#242428] opacity-65 grayscale hover:z-40 hover:border-white/60 hover:opacity-100 hover:grayscale-0"
+                    ? "scale-110 border-[#FA7029] opacity-100 grayscale-0"
+                    : "border-[#242428] opacity-65 grayscale hover:z-40 hover:border-[#FA7029]/60 hover:opacity-100 hover:grayscale-0"
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}

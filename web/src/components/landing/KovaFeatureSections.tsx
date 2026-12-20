@@ -458,9 +458,9 @@ function InteractiveModuleCard({
     gsap.to(card, {
       y: -5,
       scale: 1.015,
-      borderColor: "rgba(255, 255, 255, 0.28)",
+      borderColor: "rgba(250, 112, 41, 0.45)",
       backgroundColor: "#1A1A1E",
-      boxShadow: "0 18px 42px rgba(0, 0, 0, 0.55)",
+      boxShadow: "0 18px 42px rgba(0, 0, 0, 0.55), 0 0 28px rgba(250, 112, 41, 0.12)",
       duration: 0.36,
       ease: "power3.out",
       overwrite: "auto",
@@ -495,7 +495,7 @@ function InteractiveModuleCard({
         x: 3,
         y: -3,
         scale: 1.15,
-        color: "#FFFFFF",
+        color: "#FA7029",
         duration: 0.32,
         ease: "back.out(2)",
         overwrite: "auto",
@@ -505,7 +505,7 @@ function InteractiveModuleCard({
     if (codeRef.current) {
       gsap.to(codeRef.current, {
         x: 2,
-        color: "#FFFFFF",
+        color: "#FA7029",
         duration: 0.25,
         ease: "power2.out",
         overwrite: "auto",
@@ -606,7 +606,7 @@ function InteractiveModuleCard({
       <span
         ref={lineRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px origin-left scale-x-0 bg-gradient-to-r from-white/75 via-white/35 to-transparent opacity-0"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px origin-left scale-x-0 bg-gradient-to-r from-[#FA7029]/90 via-[#FA7029]/45 to-transparent opacity-0"
       />
 
       {/* Cursor-tracked GSAP radial spotlight */}
@@ -616,7 +616,7 @@ function InteractiveModuleCard({
         className="pointer-events-none absolute left-0 top-0 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0 will-change-transform"
         style={{
           background:
-            "radial-gradient(circle, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.035) 45%, transparent 72%)",
+            "radial-gradient(circle, rgba(250,112,41,0.18) 0%, rgba(250,112,41,0.06) 45%, transparent 72%)",
         }}
       />
 
@@ -1025,7 +1025,7 @@ export function KovaFeatureSections({
           <div className="mx-auto flex max-w-[700px] flex-col items-center text-center">
             <h2 className="text-[32px] font-medium leading-[1.12] tracking-[-0.03em] text-white sm:text-[42px]">
               Everything you need to run a vault
-              <span className="block text-[#8E8E93]">
+              <span className="block text-[#FA7029]">
                 One contract, from deposit to payout
               </span>
             </h2>
@@ -1035,13 +1035,15 @@ export function KovaFeatureSections({
               bills.
             </p>
             <div className="mt-7 flex items-center justify-center">
-              <Link
-                href="/app"
-                className="inline-flex items-center gap-1 rounded-full border border-[#242428] bg-[#141414] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:border-white/25 hover:bg-[#1E1E21]"
-              >
-                <span>Explore Vault</span>
-                <ChevronRight className="h-3.5 w-3.5 text-[#8E8E93]" />
-              </Link>
+              <MagneticButton>
+                <Link
+                  href="/app"
+                  className="group inline-flex items-center gap-1 rounded-full border border-[#242428] bg-[#141414] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:border-[#FA7029]/55 hover:bg-[#1E1E21]"
+                >
+                  <span>Explore Vault</span>
+                  <ChevronRight className="h-3.5 w-3.5 text-[#8E8E93] transition-all group-hover:translate-x-0.5 group-hover:text-[#FA7029]" />
+                </Link>
+              </MagneticButton>
             </div>
           </div>
 
@@ -1077,7 +1079,7 @@ export function KovaFeatureSections({
             <p className="text-[13px] font-medium text-[#8E8E93]">Vaults</p>
             <h2 className="mt-3 text-[32px] font-medium leading-[1.12] tracking-[-0.03em] text-white sm:text-[42px]">
               Every dollar accounted for
-              <span className="block text-[#8E8E93]">
+              <span className="block text-[#FA7029]">
                 without anyone else seeing it
               </span>
             </h2>
@@ -1352,13 +1354,13 @@ export function KovaFeatureSections({
             <Link
               data-wireframe-card
               href="/app"
-              className="group flex flex-col justify-between rounded-xl border border-[#242428] bg-[#141414] p-7 transition-colors hover:border-white/25 will-change-transform"
+              className="group flex flex-col justify-between rounded-xl border border-[#242428] bg-[#141414] p-7 transition-colors hover:border-[#FA7029]/45 will-change-transform"
             >
               <div className="flex h-36 items-center justify-center">
                 <svg
                   data-wireframe-svg
                   viewBox="0 0 160 88"
-                  className="h-20 w-40 text-[#8E8E93] transition-colors group-hover:text-white will-change-transform"
+                  className="h-20 w-40 text-[#FA7029]/80 transition-colors group-hover:text-[#FA7029] will-change-transform"
                   fill="none"
                   aria-hidden="true"
                 >
@@ -1397,7 +1399,7 @@ export function KovaFeatureSections({
                   </h3>
                   <ArrowUpRight
                     data-wireframe-arrow
-                    className="h-4 w-4 text-[#6E6E73] transition-colors group-hover:text-white will-change-transform"
+                    className="h-4 w-4 text-[#6E6E73] transition-colors group-hover:text-[#FA7029] will-change-transform"
                   />
                 </div>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-[#8E8E93]">
@@ -1411,13 +1413,13 @@ export function KovaFeatureSections({
             <Link
               data-wireframe-card
               href="/app"
-              className="group flex flex-col justify-between rounded-xl border border-[#242428] bg-[#141414] p-7 transition-colors hover:border-white/25 will-change-transform"
+              className="group flex flex-col justify-between rounded-xl border border-[#242428] bg-[#141414] p-7 transition-colors hover:border-[#FA7029]/45 will-change-transform"
             >
               <div className="flex h-36 items-center justify-center">
                 <svg
                   data-wireframe-svg
                   viewBox="0 0 160 88"
-                  className="h-20 w-40 text-[#8E8E93] transition-colors group-hover:text-white will-change-transform"
+                  className="h-20 w-40 text-[#FA7029]/80 transition-colors group-hover:text-[#FA7029] will-change-transform"
                   fill="none"
                   aria-hidden="true"
                 >
@@ -1439,7 +1441,7 @@ export function KovaFeatureSections({
                   </h3>
                   <ArrowUpRight
                     data-wireframe-arrow
-                    className="h-4 w-4 text-[#6E6E73] transition-colors group-hover:text-white will-change-transform"
+                    className="h-4 w-4 text-[#6E6E73] transition-colors group-hover:text-[#FA7029] will-change-transform"
                   />
                 </div>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-[#8E8E93]">
@@ -1453,13 +1455,13 @@ export function KovaFeatureSections({
             <Link
               data-wireframe-card
               href="/app"
-              className="group flex flex-col justify-between rounded-xl border border-[#242428] bg-[#141414] p-7 transition-colors hover:border-white/25 will-change-transform"
+              className="group flex flex-col justify-between rounded-xl border border-[#242428] bg-[#141414] p-7 transition-colors hover:border-[#FA7029]/45 will-change-transform"
             >
               <div className="flex h-36 items-center justify-center">
                 <svg
                   data-wireframe-svg
                   viewBox="0 0 160 88"
-                  className="h-20 w-40 text-[#8E8E93] transition-colors group-hover:text-white will-change-transform"
+                  className="h-20 w-40 text-[#FA7029]/80 transition-colors group-hover:text-[#FA7029] will-change-transform"
                   fill="none"
                   aria-hidden="true"
                 >
@@ -1475,7 +1477,7 @@ export function KovaFeatureSections({
                   </h3>
                   <ArrowUpRight
                     data-wireframe-arrow
-                    className="h-4 w-4 text-[#6E6E73] transition-colors group-hover:text-white will-change-transform"
+                    className="h-4 w-4 text-[#6E6E73] transition-colors group-hover:text-[#FA7029] will-change-transform"
                   />
                 </div>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-[#8E8E93]">
@@ -1502,7 +1504,7 @@ export function KovaFeatureSections({
             <p className="text-[13px] font-medium text-[#8E8E93]">Auto-Pay</p>
             <h2 className="mt-3 text-[32px] font-medium leading-[1.12] tracking-[-0.03em] text-white sm:text-[42px]">
               Payments that follow policy
-              <span className="block text-[#8E8E93]">
+              <span className="block text-[#FA7029]">
                 before funds move, not after
               </span>
             </h2>
@@ -1730,7 +1732,7 @@ export function KovaFeatureSections({
             </p>
             <h2 className="mt-3 text-[32px] font-medium leading-[1.12] tracking-[-0.03em] text-white sm:text-[42px]">
               Idle capital, kept in balance
-              <span className="block text-[#8E8E93]">
+              <span className="block text-[#FA7029]">
                 with zero MEV exposure
               </span>
             </h2>
@@ -2037,7 +2039,7 @@ export function KovaFeatureSections({
             </p>
             <h2 className="mt-3 text-[32px] font-medium leading-[1.12] tracking-[-0.03em] text-white sm:text-[42px]">
               What BscScan sees
-              <span className="block text-[#8E8E93]">
+              <span className="block text-[#FA7029]">
                 vs. what your wallet decrypts
               </span>
             </h2>
@@ -2047,30 +2049,34 @@ export function KovaFeatureSections({
               balances, weights, or recurring transfer amounts.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/app"
-                className="inline-flex items-center gap-1 rounded-full border border-[#242428] bg-[#141414] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:border-white/25 hover:bg-[#1E1E21]"
-              >
-                <span>Inspect live vault</span>
-                <ChevronRight className="h-3.5 w-3.5 text-[#8E8E93]" />
-              </Link>
-              <button
-                type="button"
-                onClick={() => onModeChange(isOwner ? "public" : "owner")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#242428] px-4 py-2 text-[12.5px] text-[#8E8E93] transition-colors hover:border-white/25 hover:text-white cursor-pointer"
-              >
-                {isOwner ? (
-                  <>
-                    <Lock className="h-3.5 w-3.5" />
-                    <span>Preview Public Explorer</span>
-                  </>
-                ) : (
-                  <>
-                    <Unlock className="h-3.5 w-3.5" />
-                    <span>Preview Owner Decryption</span>
-                  </>
-                )}
-              </button>
+              <MagneticButton>
+                <Link
+                  href="/app"
+                  className="group inline-flex items-center gap-1 rounded-full border border-[#242428] bg-[#141414] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:border-[#FA7029]/55 hover:bg-[#1E1E21]"
+                >
+                  <span>Inspect live vault</span>
+                  <ChevronRight className="h-3.5 w-3.5 text-[#8E8E93] transition-all group-hover:translate-x-0.5 group-hover:text-[#FA7029]" />
+                </Link>
+              </MagneticButton>
+              <MagneticButton>
+                <button
+                  type="button"
+                  onClick={() => onModeChange(isOwner ? "public" : "owner")}
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-[#242428] bg-[#141414] px-4 py-2 text-[12.5px] text-[#8E8E93] transition-colors hover:border-[#FA7029]/55 hover:text-white cursor-pointer"
+                >
+                  {isOwner ? (
+                    <>
+                      <Lock className="h-3.5 w-3.5 transition-colors group-hover:text-[#FA7029]" />
+                      <span>Preview Public Explorer</span>
+                    </>
+                  ) : (
+                    <>
+                      <Unlock className="h-3.5 w-3.5 transition-colors group-hover:text-[#FA7029]" />
+                      <span>Preview Owner Decryption</span>
+                    </>
+                  )}
+                </button>
+              </MagneticButton>
             </div>
           </div>
 
@@ -2143,7 +2149,7 @@ export function KovaFeatureSections({
             <p className="text-[13px] font-medium text-[#8E8E93]">Platform</p>
             <h2 className="mt-3 text-[32px] font-medium leading-[1.12] tracking-[-0.03em] text-white sm:text-[42px]">
               Built for private on-chain wealth
-              <span className="block text-[#8E8E93]">
+              <span className="block text-[#FA7029]">
                 Every rule, one encrypted vault
               </span>
             </h2>
@@ -2156,19 +2162,21 @@ export function KovaFeatureSections({
               <MagneticButton>
                 <Link
                   href="/app"
-                  className="inline-flex items-center gap-1 rounded-full bg-white px-5 py-2.5 text-[13px] font-medium text-[#0A0A0A] transition-colors hover:bg-neutral-200"
+                  className="group inline-flex items-center gap-1 rounded-full border border-[#FA7029]/35 bg-white px-5 py-2.5 text-[13px] font-medium text-[#0A0A0A] shadow-[0_0_20px_rgba(250,112,41,0.14)] transition-all hover:bg-neutral-100"
                 >
                   <span>Open Vault</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-3.5 w-3.5 text-[#FA7029] transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </MagneticButton>
-              <a
-                href="#confidentiality"
-                className="inline-flex items-center gap-1 rounded-full border border-[#242428] bg-[#141414] px-5 py-2.5 text-[13px] font-medium text-white transition-colors hover:border-white/25 hover:bg-[#1E1E21]"
-              >
-                <span>Read proof</span>
-                <ChevronRight className="h-3.5 w-3.5 text-[#8E8E93]" />
-              </a>
+              <MagneticButton>
+                <a
+                  href="#confidentiality"
+                  className="group inline-flex items-center gap-1 rounded-full border border-[#242428] bg-[#141414] px-5 py-2.5 text-[13px] font-medium text-white transition-colors hover:border-[#FA7029]/55 hover:bg-[#1E1E21]"
+                >
+                  <span>Read proof</span>
+                  <ChevronRight className="h-3.5 w-3.5 text-[#8E8E93] transition-all group-hover:translate-x-0.5 group-hover:text-[#FA7029]" />
+                </a>
+              </MagneticButton>
             </div>
           </div>
 
@@ -2212,7 +2220,7 @@ export function KovaFeatureSections({
             className="mt-4 text-[38px] font-medium leading-[1.08] tracking-[-0.03em] text-white sm:text-[52px] lg:text-[60px]"
           >
             From first deposit to autopilot
-            <span className="block text-[#8E8E93]">
+            <span className="block text-[#FA7029]">
               Set up Kova in two minutes
             </span>
           </h2>
@@ -2224,19 +2232,21 @@ export function KovaFeatureSections({
             <MagneticButton>
               <Link
                 href="/app"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[13.5px] font-medium text-[#0A0A0A] transition-colors hover:bg-neutral-200"
+                className="group inline-flex items-center gap-1.5 rounded-full border border-[#FA7029]/35 bg-white px-5 py-2.5 text-[13.5px] font-medium text-[#0A0A0A] shadow-[0_0_20px_rgba(250,112,41,0.14)] transition-all hover:bg-neutral-100"
               >
                 <span>Open Vault</span>
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-3.5 w-3.5 text-[#FA7029] transition-transform group-hover:translate-x-0.5" />
               </Link>
             </MagneticButton>
-            <a
-              href="#vaults"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#242428] bg-[#141414] px-5 py-2.5 text-[13.5px] font-medium text-white transition-colors hover:border-white/25 hover:bg-[#1E1E21]"
-            >
-              <span>Review architecture</span>
-              <ChevronRight className="h-3.5 w-3.5 text-[#8E8E93]" />
-            </a>
+            <MagneticButton>
+              <a
+                href="#vaults"
+                className="group inline-flex items-center gap-1.5 rounded-full border border-[#242428] bg-[#141414] px-5 py-2.5 text-[13.5px] font-medium text-white transition-colors hover:border-[#FA7029]/55 hover:bg-[#1E1E21]"
+              >
+                <span>Review architecture</span>
+                <ChevronRight className="h-3.5 w-3.5 text-[#8E8E93] transition-all group-hover:translate-x-0.5 group-hover:text-[#FA7029]" />
+              </a>
+            </MagneticButton>
           </div>
         </div>
       </section>

@@ -44,9 +44,19 @@ export function SafariBrowserFrame({
   children,
 }: SafariBrowserFrameProps) {
   return (
-    <div
-      className={`overflow-hidden rounded-2xl border border-[#2B2B30] bg-[#161618] shadow-[0_32px_100px_rgba(0,0,0,0.88)] ${className}`}
-    >
+    <div className={`relative ${className}`}>
+      {/* Subtle #FA7029 Signal Orange top-edge ambient bloom */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-8 inset-x-8 h-24 rounded-full blur-2xl"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, rgba(250, 112, 41, 0.22) 0%, rgba(250, 112, 41, 0.06) 52%, transparent 78%)",
+        }}
+      />
+      <div
+        className="relative overflow-hidden rounded-2xl border border-[#2B2B30] bg-[#161618] shadow-[0_32px_100px_rgba(0,0,0,0.88),0_0_52px_rgba(250,112,41,0.14)]"
+      >
       {/* Authentic dark-mode macOS Safari toolbar */}
       <div className="flex h-11 items-center justify-between gap-3 border-b border-[#262629] bg-[#1C1C1F] px-3.5 sm:px-4 select-none">
         {/* Left: macOS traffic lights + sidebar toggle + back/forward chevrons */}
@@ -164,6 +174,7 @@ export function SafariBrowserFrame({
 
       {/* Viewport canvas matching /app */}
       <div className="bg-[#0F0F10]">{children}</div>
+      </div>
     </div>
   );
 }

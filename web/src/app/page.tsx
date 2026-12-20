@@ -11,7 +11,7 @@ export default function LandingPage() {
   const [previewMode, setPreviewMode] = useState<PrivacyViewMode>("owner");
 
   return (
-    <div className="landing-inter min-h-screen bg-[#0A0A0A] text-white selection:bg-white/20 selection:text-white">
+    <div className="landing-inter min-h-screen bg-[#0A0A0A] text-white selection:bg-[#FA7029]/30 selection:text-white">
       <KovaNav />
       <main>
         <KovaHeroShowcase mode={previewMode} onModeChange={setPreviewMode} />
