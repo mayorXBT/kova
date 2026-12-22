@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, ExternalLink, X } from "lucide-react";
 import { BNB_TESTNET_FAUCET_URL, bscScanTxUrl } from "@/lib/bscTestnetAssets";
+import { GasFaucetBanner } from "@/components/dashboard/GasFaucetBanner";
 import {
   VaultHeader,
   type WorkspaceSection,
@@ -592,6 +593,15 @@ export default function VaultDashboardPage() {
       />
 
       <main className="mx-auto max-w-[1380px] space-y-5 px-4 py-6 sm:px-6">
+        {/* Built-in BSC Testnet Gas Faucet Banner (shown when connected wallet < 0.001 tBNB) */}
+        <GasFaucetBanner
+          address={vault.activeAddress}
+          isConnected={vault.isConnected}
+          tbnbBalance={vault.bscTestnetBalances.tbnb}
+          isBalanceLoading={vault.bscTestnetBalances.isLoading}
+          onBalanceRefresh={vault.refreshOnchainState}
+        />
+
         {/* Error Banner (Dismissible Coral) */}
         {vault.errorMessage && (
           <div className="flex items-start justify-between gap-3 rounded-2xl border border-[#E5484D]/35 bg-[#E5484D]/10 px-4 py-3 text-xs text-[#FCA5A5]">
