@@ -222,6 +222,8 @@ npm run build
 npm start
 ```
 
+For 24/7 hosting, the same bot and keeper run as a Cloudflare Worker in `worker/`: Telegram commands arrive through a webhook, and a cron trigger runs the `VaultEvent` alert watcher and the keeper every minute. Linked vault hashes and the block cursor are stored in D1.
+
 In Telegram, message **`@KovaZAMAbot`** (`https://t.me/KovaZAMAbot`):
 - `/start` - setup overview
 - `/link <0x64-hex-vaultHash>` - subscribe to zero-leak `VaultEvent` alerts
