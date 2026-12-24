@@ -23,7 +23,8 @@ interface Env {
   KEEPER_WATCHED_VAULTS?: string;
 }
 
-const DEFAULT_RPC = "https://bsc-prebsc-dataseed.bnbchain.org";
+const DEFAULT_RPC = "https://bsc-testnet-rpc.publicnode.com";
+const FALLBACK_RPCS = ["https://bsc-prebsc-dataseed.bnbchain.org", "https://data-seed-prebsc-1-s1.bnbchain.org:8545"];
 const VAULT_EVENT = {
   type: "event",
   name: "VaultEvent",
@@ -47,8 +48,27 @@ function rpcUrl(env: Env): string {
   return env.BSC_TESTNET_RPC_URL?.trim() || DEFAULT_RPC;
 }
 
-function publicClient(env: Env) {
-  return createPublicClient({ chain: bscTestnet, transport: http(rpcUrl(env)) });
+function rpcUrls(env: Env): string[] {
+  return Array.from(new Set([rpcUrl(env), ...FALLBACK_RPCS]));
+}
+
+function publicClient(env: Env, url = rpcUrl(env)) {
+  return createPublicClient({
+    chain: bscTestnet,
+    transport: http(url, { retryCount: 1, timeout: 15_000, fetchOptions: { headers: { "user-agent": "kova-bot/1.0" } } }),
+  });
+}
+
+function describeError(err: unknown): string {
+  const parts: string[] = [];
+  let e: any = err;
+  for (let i = 0; e && i < 4; i++) {
+    const msg = typeof e.message === "string" ? e.message.split("\n")[0] : String(e);
+    const status = e.status ?? e.code;
+    parts.push(status !== undefined ? msg + " (" + status + ")" : msg);
+    e = e.cause;
+  }
+  return parts.join(" <- ").slice(0, 300);
 }
 
 // ---------- storage (D1) ----------
@@ -98,8 +118,8 @@ const START_TEXT = [
   "Receive real-time alerts for your confidential Kova vault on BSC Testnet without exposing your wallet address, balances, or transfer amounts.",
   "",
   "How to link:",
-  "1. Copy your bytes32 vaultHash from the Kova dashboard.",
-  "2. Run /link <0x64-hex-vaultHash>",
+  "1. Copy your /link command or vault hash from the Kova dashboard.",
+  "2. Paste it here. You can also send /link <0x64-hex-vaultHash>",
   "",
   "Commands:",
   "/link <vaultHash> - Link a vault hash to this chat",
@@ -107,8 +127,43 @@ const START_TEXT = [
   "/unlink - Remove all linked vault hashes for this chat",
 ].join("\n");
 
+async function linkVault(env: Env, chatId: number, rawArg: string): Promise<void> {
+  if (!rawArg) {
+    await reply(env, chatId, "Paste your vault hash from the Kova dashboard, or send /link <0x64-hex-vaultHash>");
+    return;
+  }
+  const found = rawArg.match(/0x[0-9a-fA-F]{64}/);
+  if (!found || (rawArg.trim() !== found[0] && !/kova|vaultHash|link/i.test(rawArg))) {
+    await reply(
+      env,
+      chatId,
+      "Invalid vaultHash format. Expected a 32-byte hex string: 0x followed by 64 hexadecimal characters."
+    );
+    return;
+  }
+  const normalized = normalizeVaultHash(found[0]);
+  await env.DB
+    .prepare(
+      "INSERT INTO links (vault_hash, chat_id, linked_at) VALUES (?, ?, ?) ON CONFLICT(vault_hash) DO UPDATE SET chat_id = excluded.chat_id, linked_at = excluded.linked_at"
+    )
+    .bind(normalized, chatId, Date.now())
+    .run();
+  const shortHash = `${normalized.slice(0, 10)}...${normalized.slice(-6)}`;
+  await reply(
+    env,
+    chatId,
+    `Linked vault hash ${shortHash} to this chat. Only metadata-safe VaultEvent notifications will be sent.`
+  );
+}
+
 async function handleCommand(env: Env, chatId: number, text: string): Promise<void> {
-  const match = text.trim().match(/^\/([a-zA-Z_]+)(?:@\w+)?(?:\s+([\s\S]*))?$/);
+  const trimmed = text.trim();
+  // Pasted vault hash or link copied from the Kova dashboard, without a command
+  if (!trimmed.startsWith("/") && /0x[0-9a-fA-F]{64}/.test(trimmed)) {
+    await linkVault(env, chatId, trimmed);
+    return;
+  }
+  const match = trimmed.match(/^\/([a-zA-Z_]+)(?:@\w+)?(?:\s+([\s\S]*))?$/);
   if (!match) return;
   const command = match[1]!.toLowerCase();
   const arg = (match[2] ?? "").trim();
@@ -120,31 +175,7 @@ async function handleCommand(env: Env, chatId: number, text: string): Promise<vo
   }
 
   if (command === "link") {
-    if (!arg) {
-      await reply(env, chatId, "Usage: /link <0x64-hex-vaultHash>");
-      return;
-    }
-    if (!isValidVaultHash(arg)) {
-      await reply(
-        env,
-        chatId,
-        "Invalid vaultHash format. Expected a 32-byte hex string: 0x followed by 64 hexadecimal characters."
-      );
-      return;
-    }
-    const normalized = normalizeVaultHash(arg);
-    await db
-      .prepare(
-        "INSERT INTO links (vault_hash, chat_id, linked_at) VALUES (?, ?, ?) ON CONFLICT(vault_hash) DO UPDATE SET chat_id = excluded.chat_id, linked_at = excluded.linked_at"
-      )
-      .bind(normalized, chatId, Date.now())
-      .run();
-    const shortHash = `${normalized.slice(0, 10)}...${normalized.slice(-6)}`;
-    await reply(
-      env,
-      chatId,
-      `Linked vault hash ${shortHash} to this chat. Only metadata-safe VaultEvent notifications will be sent.`
-    );
+    await linkVault(env, chatId, arg);
     return;
   }
 
@@ -207,7 +238,26 @@ async function watchVaultEvents(env: Env): Promise<void> {
   }>();
   const links = new Map(linked.results.map((r) => [r.vault_hash, r.chat_id]));
 
-  const client = publicClient(env);
+  let lastErr: unknown = null;
+  for (const url of rpcUrls(env)) {
+    try {
+      await watchWithClient(env, address, links, url);
+      return;
+    } catch (err) {
+      lastErr = err;
+      console.error("[kova-bot] VaultEvent poll failed via " + new URL(url).host + ":", describeError(err));
+    }
+  }
+  throw lastErr;
+}
+
+async function watchWithClient(
+  env: Env,
+  address: Address,
+  links: Map<string, number>,
+  url: string
+): Promise<void> {
+  const client = publicClient(env, url);
   const latest = await client.getBlockNumber();
   const stored = await getState(env.DB, "last_block");
   const lastBlock = stored !== null ? BigInt(stored) : null;
@@ -415,7 +465,7 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     await ensureSchema(env.DB);
     ctx.waitUntil(
-      watchVaultEvents(env).catch((err) => console.error("[kova-bot] VaultEvent poll error:", summarizeError(err)))
+      watchVaultEvents(env).catch((err) => console.error("[kova-bot] VaultEvent poll error:", describeError(err)))
     );
     try {
       await runKeeper(env);

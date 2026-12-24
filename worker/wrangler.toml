@@ -13,4 +13,4 @@ database_id = "c756e880-8cf4-4994-9e0c-50a0ee63eebd"
 
 [vars]
 KOVA_VAULT_ADDRESS = "0x80DbbE2360dFa1a3140534d1Bc5fAF8BC54B00e5"
-BSC_TESTNET_RPC_URL = "https://bsc-prebsc-dataseed.bnbchain.org"
+BSC_TESTNET_RPC_URL = "https://bsc-testnet-rpc.publicnode.com"
