@@ -60,11 +60,12 @@ export interface ProtocolStatsPayload {
     date: string;
     label: string;
     count: number;
+    uniqueVaults: number;
   }>;
   activitySeries: {
-    "7D": Array<{ date: string; label: string; count: number }>;
-    "30D": Array<{ date: string; label: string; count: number }>;
-    "1M": Array<{ date: string; label: string; count: number }>;
+    "7D": Array<{ date: string; label: string; count: number; uniqueVaults: number }>;
+    "30D": Array<{ date: string; label: string; count: number; uniqueVaults: number }>;
+    "1M": Array<{ date: string; label: string; count: number; uniqueVaults: number }>;
   };
   funnel: {
     walletConnected: number;
@@ -80,7 +81,7 @@ interface StatsCache {
   latestBlock: number;
   seenKeys: Set<string>;
   vaultHashes: Set<string>;
-  eventTimestamps: Array<{ eventType: number; timestamp: number }>;
+  eventTimestamps: Array<{ eventType: number; timestamp: number; vaultHash?: string }>;
   payload: ProtocolStatsPayload;
 }
 
@@ -183,11 +184,12 @@ async function fetchWorkerAnalytics(): Promise<{
 }
 
 function buildDailySeries(
-  events: Array<{ eventType: number; timestamp: number }>,
+  events: Array<{ eventType: number; timestamp: number; vaultHash?: string }>,
   numDays = 7
-): Array<{ date: string; label: string; count: number }> {
-  const days: Array<{ date: string; label: string; count: number }> = [];
+): Array<{ date: string; label: string; count: number; uniqueVaults: number }> {
+  const days: Array<{ date: string; label: string; count: number; uniqueVaults: number }> = [];
   const byDate = new Map<string, number>();
+  const vaultsByDate = new Map<string, Set<string>>();
   const now = new Date();
 
   for (let i = numDays - 1; i >= 0; i--) {
@@ -200,8 +202,9 @@ function buildDailySeries(
       day: "numeric",
       timeZone: "UTC",
     });
-    days.push({ date: iso, label, count: 0 });
+    days.push({ date: iso, label, count: 0, uniqueVaults: 0 });
     byDate.set(iso, 0);
+    vaultsByDate.set(iso, new Set());
   }
 
   for (const ev of events) {
@@ -209,21 +212,27 @@ function buildDailySeries(
     const iso = new Date(ev.timestamp * 1000).toISOString().slice(0, 10);
     if (byDate.has(iso)) {
       byDate.set(iso, (byDate.get(iso) ?? 0) + 1);
+      if (ev.vaultHash) vaultsByDate.get(iso)?.add(ev.vaultHash);
     }
   }
 
-  return days.map((d) => ({ ...d, count: byDate.get(d.date) ?? 0 }));
+  return days.map((d) => ({
+    ...d,
+    count: byDate.get(d.date) ?? 0,
+    uniqueVaults: vaultsByDate.get(d.date)?.size ?? 0,
+  }));
 }
 
 function buildCurrentMonthSeries(
-  events: Array<{ eventType: number; timestamp: number }>
-): Array<{ date: string; label: string; count: number }> {
+  events: Array<{ eventType: number; timestamp: number; vaultHash?: string }>
+): Array<{ date: string; label: string; count: number; uniqueVaults: number }> {
   const now = new Date();
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth();
   const todayDate = now.getUTCDate();
-  const days: Array<{ date: string; label: string; count: number }> = [];
+  const days: Array<{ date: string; label: string; count: number; uniqueVaults: number }> = [];
   const byDate = new Map<string, number>();
+  const vaultsByDate = new Map<string, Set<string>>();
 
   for (let day = 1; day <= todayDate; day++) {
     const d = new Date(Date.UTC(year, month, day));
@@ -233,8 +242,9 @@ function buildCurrentMonthSeries(
       day: "numeric",
       timeZone: "UTC",
     });
-    days.push({ date: iso, label, count: 0 });
+    days.push({ date: iso, label, count: 0, uniqueVaults: 0 });
     byDate.set(iso, 0);
+    vaultsByDate.set(iso, new Set());
   }
 
   for (const ev of events) {
@@ -242,10 +252,15 @@ function buildCurrentMonthSeries(
     const iso = new Date(ev.timestamp * 1000).toISOString().slice(0, 10);
     if (byDate.has(iso)) {
       byDate.set(iso, (byDate.get(iso) ?? 0) + 1);
+      if (ev.vaultHash) vaultsByDate.get(iso)?.add(ev.vaultHash);
     }
   }
 
-  return days.map((d) => ({ ...d, count: byDate.get(d.date) ?? 0 }));
+  return days.map((d) => ({
+    ...d,
+    count: byDate.get(d.date) ?? 0,
+    uniqueVaults: vaultsByDate.get(d.date)?.size ?? 0,
+  }));
 }
 
 async function computeFreshStats(): Promise<StatsCache> {
@@ -306,7 +321,7 @@ async function computeFreshStats(): Promise<StatsCache> {
 
           const eventType = Number(BigInt("0x" + cleanData.slice(0, 64)));
           const timestamp = Number(BigInt("0x" + cleanData.slice(64, 128)));
-          eventTimestamps.push({ eventType, timestamp });
+          eventTimestamps.push({ eventType, timestamp, vaultHash });
         }
       }
     }

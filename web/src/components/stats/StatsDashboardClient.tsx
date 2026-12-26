@@ -413,66 +413,177 @@ export function StatsDashboardClient() {
               </div>
             </div>
 
-            {/* Bar Chart Area */}
-            <div
-              ref={barsContainerRef}
-              onMouseLeave={() => setHoveredBarIdx(null)}
-              className="mt-8 flex h-52 items-end gap-1 sm:gap-2"
-            >
-              {(loading
-                ? Array.from({ length: 7 }).map((_, i) => ({
-                    date: String(i),
-                    label: "",
-                    count: 0,
-                  }))
-                : activeSeries
-              ).map((day, idx) => {
-                const pct =
-                  day.count > 0
-                    ? Math.max(10, Math.round((day.count / maxDaily) * 100))
-                    : 4;
-                const isHovered = hoveredBarIdx === idx;
-                const showLabel =
-                  chartWindow === "7D" ||
-                  idx === 0 ||
-                  idx === activeSeries.length - 1 ||
-                  idx % 6 === 0;
+            {/* Dune-Style Bar Chart with Horizontal Gridlines, Crosshair, Floating Tooltip & Side Legend */}
+            <div className="mt-7 flex flex-col gap-5 sm:flex-row sm:items-center">
+              {/* Chart Canvas */}
+              <div className="relative min-w-0 flex-1">
+                {/* Horizontal Subtle Gridlines */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between"
+                >
+                  <div className="border-t border-[#232326]/90" />
+                  <div className="border-t border-[#232326]/70" />
+                  <div className="border-t border-[#232326]/50" />
+                  <div className="border-t border-[#D4D4D8]/45" />
+                </div>
 
-                return (
+                {/* Floating Dark Tooltip Card (appears on bar hover) */}
+                {hoveredPoint && hoveredBarIdx !== null && !loading && (
                   <div
-                    key={`${chartWindow}-${day.date || idx}`}
-                    onMouseEnter={() => setHoveredBarIdx(idx)}
-                    className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                    className="pointer-events-none absolute bottom-10 z-20 w-[238px] rounded-xl border border-[#2E2E34] bg-[#0B0B0D]/95 p-2.5 shadow-2xl backdrop-blur-md transition-all duration-150"
+                    style={{
+                      left:
+                        hoveredBarIdx > activeSeries.length * 0.55
+                          ? "auto"
+                          : `${Math.min(52, Math.max(2, (hoveredBarIdx / Math.max(1, activeSeries.length)) * 100))}%`,
+                      right:
+                        hoveredBarIdx > activeSeries.length * 0.55
+                          ? "4px"
+                          : "auto",
+                    }}
                   >
-                    {chartWindow === "7D" && (
-                      <span
-                        className={`landing-mono text-[11px] tabular-nums transition-colors ${
-                          isHovered ? "text-[#FA7029]" : "text-[#8E8E93]"
-                        }`}
-                      >
-                        {loading ? "" : day.count}
+                    <div className="flex items-center justify-between gap-2 pb-2">
+                      <span className="text-[12px] font-semibold text-[#F5F5F7]">
+                        {hoveredPoint.label}{" "}
+                        <span className="font-normal text-[#A1A1AA]">
+                          (
+                          {windowTotal > 0
+                            ? `${((hoveredPoint.count / windowTotal) * 100).toFixed(1)}%`
+                            : "0.0%"}
+                          )
+                        </span>
                       </span>
-                    )}
-                    <div className="flex w-full flex-1 items-end">
-                      <div
-                        style={{ height: `${loading ? 14 : pct}%` }}
-                        className={`kova-bar-fill w-full rounded-t-md transition-colors duration-200 ${
-                          day.count > 0
-                            ? isHovered
-                              ? "bg-[#FA7029]"
-                              : "bg-[#FA7029]/75"
-                            : isHovered
-                              ? "bg-[#34343B]"
-                              : "bg-[#202024]"
-                        }`}
-                      />
+                      <span className="rounded-full bg-[#1C1C21] px-2 py-0.5 landing-mono text-[10px] text-[#8E8E93]">
+                        {hoveredBarIdx + 1}/{activeSeries.length}
+                      </span>
                     </div>
-                    <span className="h-3.5 truncate landing-mono text-[10px] text-[#6E6E73]">
-                      {showLabel ? day.label : ""}
-                    </span>
+
+                    <div className="space-y-1 text-[11.5px]">
+                      <div className="flex items-center justify-between gap-2 rounded-md bg-[#1C1C21] px-2 py-1">
+                        <span className="flex items-center gap-1.5 text-[#F5F5F7]">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#FA7029]" />
+                          <span>Encrypted actions</span>
+                        </span>
+                        <span className="landing-mono font-semibold tabular-nums text-[#F5F5F7]">
+                          {hoveredPoint.count.toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-2 py-0.5">
+                        <span className="flex items-center gap-1.5 text-[#A1A1AA]">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#5B5EA6]" />
+                          <span>Active vaults</span>
+                        </span>
+                        <span className="landing-mono tabular-nums text-[#A1A1AA]">
+                          {(hoveredPoint.uniqueVaults ?? 0).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                );
-              })}
+                )}
+
+                {/* Bars + X-Axis Labels */}
+                <div
+                  ref={barsContainerRef}
+                  onMouseLeave={() => setHoveredBarIdx(null)}
+                  className="relative z-10 flex h-56 items-end gap-1.5 sm:gap-2.5"
+                >
+                  {(loading
+                    ? Array.from({ length: 7 }).map((_, i) => ({
+                        date: String(i),
+                        label: "",
+                        count: 0,
+                        uniqueVaults: 0,
+                      }))
+                    : activeSeries
+                  ).map((day, idx) => {
+                    const pct =
+                      day.count > 0
+                        ? Math.max(8, Math.round((day.count / maxDaily) * 100))
+                        : 0;
+                    const vaultPct =
+                      day.uniqueVaults > 0
+                        ? Math.max(
+                            3,
+                            Math.min(
+                              pct,
+                              Math.round((day.uniqueVaults / maxDaily) * 100)
+                            )
+                          )
+                        : 0;
+                    const isHovered = hoveredBarIdx === idx;
+                    const showLabel =
+                      chartWindow === "7D" ||
+                      idx === 0 ||
+                      idx === activeSeries.length - 1 ||
+                      idx % 6 === 0;
+
+                    return (
+                      <div
+                        key={`${chartWindow}-${day.date || idx}`}
+                        onMouseEnter={() => setHoveredBarIdx(idx)}
+                        className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+                      >
+                        {/* Vertical Crosshair Guide on Hover */}
+                        {isHovered && !loading && (
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-y-0 left-1/2 bottom-6 w-px -translate-x-1/2 bg-white/25"
+                          />
+                        )}
+
+                        <div className="flex w-full flex-1 items-end justify-center pb-0">
+                          <div
+                            style={{
+                              height: `${loading ? 16 : pct}%`,
+                            }}
+                            className={`kova-bar-fill relative flex w-full max-w-[38px] flex-col justify-end overflow-hidden rounded-t-[3px] transition-opacity duration-150 ${
+                              day.count > 0
+                                ? isHovered
+                                  ? "bg-[#FA7029] opacity-100"
+                                  : "bg-[#FA7029]/85 opacity-95"
+                                : "bg-transparent"
+                            }`}
+                          >
+                            {day.uniqueVaults > 0 && !loading && (
+                              <div
+                                style={{
+                                  height: `${Math.min(35, Math.max(8, Math.round((vaultPct / Math.max(1, pct)) * 100)))}%`,
+                                }}
+                                className="w-full bg-[#5B5EA6]/85"
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        <span
+                          className={`mt-2 h-4 truncate landing-mono text-[10px] transition-colors ${
+                            isHovered ? "text-[#F5F5F7]" : "text-[#6E6E73]"
+                          }`}
+                        >
+                          {showLabel ? day.label : ""}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right-Side Compact Series Legend */}
+              <div className="flex shrink-0 flex-row gap-4 border-t border-[#232326] pt-3 text-[11px] text-[#8E8E93] sm:flex-col sm:items-end sm:gap-2.5 sm:border-t-0 sm:pt-0">
+                <div className="flex items-center gap-2">
+                  <span>
+                    Active vaults ({stats?.activeVaultsOnchain ?? 0})
+                  </span>
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-[#5B5EA6]" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <span>
+                    Encrypted actions ({windowTotal.toLocaleString()})
+                  </span>
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-[#FA7029]" />
+                </div>
+              </div>
             </div>
           </div>
 
