@@ -15,6 +15,45 @@ import {
 } from "@/components/stats/AnimatedAnalyticsIcons";
 
 type ChartWindow = "7D" | "30D" | "1M";
+type BreakdownUnit = "pct" | "count";
+
+const ACTION_SLICE_COLORS = [
+  "#FA7029", // Signal Orange (primary)
+  "#10B981", // Emerald
+  "#A38E52", // Muted Gold
+  "#9E431E", // Burnt Sienna
+  "#60A5FA", // Sky
+  "#9333EA", // Purple
+  "#4F46E5", // Indigo
+  "#0284C7", // Ocean
+  "#71717A", // Slate
+];
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+function buildPieSlicePath(
+  cx: number,
+  cy: number,
+  r: number,
+  startAngle: number,
+  endAngle: number
+): string {
+  const start = polarToCartesian(cx, cy, r, endAngle);
+  const end = polarToCartesian(cx, cy, r, startAngle);
+  const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
+  return [
+    `M ${cx} ${cy}`,
+    `L ${start.x.toFixed(2)} ${start.y.toFixed(2)}`,
+    `A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`,
+    "Z",
+  ].join(" ");
+}
 
 function formatUsdCompact(val: number): string {
   if (!Number.isFinite(val)) return "$0";
@@ -31,6 +70,8 @@ export function StatsDashboardClient() {
   const [error, setError] = useState<string | null>(null);
   const [chartWindow, setChartWindow] = useState<ChartWindow>("7D");
   const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
+  const [breakdownUnit, setBreakdownUnit] = useState<BreakdownUnit>("pct");
+  const [hoveredSliceKey, setHoveredSliceKey] = useState<string | null>(null);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const barsContainerRef = useRef<HTMLDivElement | null>(null);
@@ -123,22 +164,51 @@ export function StatsDashboardClient() {
 
   const breakdownRows = useMemo(() => {
     if (!stats) return [];
-    return [
-      { label: "Confidential Deposits", count: stats.breakdown.deposits },
-      { label: "Confidential Withdrawals", count: stats.breakdown.withdrawals },
-      { label: "Strategies Saved", count: stats.breakdown.strategiesSaved },
-      { label: "Strategy Fundings & Pulls", count: stats.breakdown.strategyFundings },
-      { label: "Blind Rebalances", count: stats.breakdown.blindRebalances },
-      { label: "Private Salary Splits", count: stats.breakdown.salarySplits },
-      { label: "Auto-Pay Rules & Runs", count: stats.breakdown.autoPay },
-      { label: "IF / ELSE Rules", count: stats.breakdown.ifElseRules },
-      { label: "Principal Floor Updates", count: stats.breakdown.principalFloor },
+    const raw = [
+      { key: "deposits", label: "DEPOSITS", count: stats.breakdown.deposits },
+      { key: "withdrawals", label: "WITHDRAWALS", count: stats.breakdown.withdrawals },
+      { key: "strategiesSaved", label: "STRATEGIES", count: stats.breakdown.strategiesSaved },
+      { key: "strategyFundings", label: "ALLOCATIONS", count: stats.breakdown.strategyFundings },
+      { key: "blindRebalances", label: "REBALANCES", count: stats.breakdown.blindRebalances },
+      { key: "salarySplits", label: "SALARY SPLITS", count: stats.breakdown.salarySplits },
+      { key: "autoPay", label: "AUTO-PAY", count: stats.breakdown.autoPay },
+      { key: "ifElseRules", label: "IF / ELSE RULES", count: stats.breakdown.ifElseRules },
+      { key: "principalFloor", label: "PROFIT FLOOR", count: stats.breakdown.principalFloor },
     ].sort((a, b) => b.count - a.count);
+
+    const total = raw.reduce((sum, item) => sum + item.count, 0);
+    return raw.map((item, idx) => ({
+      ...item,
+      color: ACTION_SLICE_COLORS[idx % ACTION_SLICE_COLORS.length],
+      pct: total > 0 ? Math.round((item.count / total) * 100) : 0,
+      exactShare: total > 0 ? item.count / total : 0,
+    }));
   }, [stats]);
 
-  const maxBreakdown = Math.max(1, ...breakdownRows.map((r) => r.count));
+  const pieSlices = useMemo(() => {
+    const active = breakdownRows.filter((r) => r.count > 0);
+    if (active.length === 0) return [];
+    let angle = 0;
+    return active.map((row) => {
+      const sweep = row.exactShare * 360;
+      const startAngle = angle;
+      const endAngle = angle + sweep;
+      angle = endAngle;
+      return {
+        ...row,
+        startAngle,
+        endAngle,
+        isFullCircle: active.length === 1,
+      };
+    });
+  }, [breakdownRows]);
+
   const hoveredPoint =
     hoveredBarIdx !== null ? activeSeries[hoveredBarIdx] : null;
+  const hoveredSlice =
+    hoveredSliceKey !== null
+      ? breakdownRows.find((r) => r.key === hoveredSliceKey) ?? null
+      : null;
 
   return (
     <main
@@ -428,49 +498,172 @@ export function StatsDashboardClient() {
           </div>
         </section>
 
-        {/* Right: Encrypted Action Breakdown */}
-        <section className="kova-stat-card min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-6 lg:col-span-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] font-semibold text-[#F5F5F7]">
-              Action Breakdown
-            </h2>
-            <span className="landing-mono text-[11px] text-[#6E6E73]">
-              All-time
-            </span>
-          </div>
+        {/* Right: Encrypted Action Breakdown (Pie Chart + %/# Toggle + 2-Column Legend) */}
+        <section className="kova-stat-card min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-6 lg:col-span-5 flex flex-col justify-between">
+          <div>
+            <div>
+              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#F5F5F7]">
+                Action Breakdown
+              </h2>
+              <p className="mt-1 text-xs text-[#8E8E93]">
+                {hoveredSlice ? (
+                  <span>
+                    <strong
+                      className="landing-mono font-semibold"
+                      style={{ color: hoveredSlice.color }}
+                    >
+                      {hoveredSlice.label}
+                    </strong>{" "}
+                    · {hoveredSlice.pct}% ({hoveredSlice.count.toLocaleString()}{" "}
+                    {hoveredSlice.count === 1 ? "tx" : "txs"})
+                  </span>
+                ) : (
+                  "Current KovaVault distribution by encrypted action"
+                )}
+              </p>
+            </div>
 
-          <div className="mt-5 space-y-3.5">
-            {loading
-              ? Array.from({ length: 7 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-6 w-full animate-pulse rounded-lg bg-[#202024]"
-                  />
-                ))
-              : breakdownRows.map((row) => {
-                  const widthPct =
-                    row.count > 0
-                      ? Math.max(6, Math.round((row.count / maxBreakdown) * 100))
-                      : 0;
-                  return (
-                    <div key={row.label} className="group space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-[#D4D4D8] transition-colors group-hover:text-white">
-                          {row.label}
-                        </span>
-                        <span className="landing-mono tabular-nums text-[#F5F5F7]">
-                          {row.count.toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1E1E22]">
-                        <div
-                          style={{ width: `${widthPct}%` }}
-                          className="h-full rounded-full bg-[#FA7029]/85 transition-all duration-300 group-hover:bg-[#FA7029]"
+            {/* Centered SVG Pie Chart */}
+            <div className="mt-6 flex items-center justify-center">
+              {loading ? (
+                <div className="h-[196px] w-[196px] animate-pulse rounded-full bg-[#1E1E22]" />
+              ) : pieSlices.length === 0 ? (
+                <div className="flex h-[196px] w-[196px] items-center justify-center rounded-full border border-[#232326] bg-[#17171A] text-xs text-[#6E6E73]">
+                  No actions yet
+                </div>
+              ) : (
+                <svg
+                  viewBox="0 0 220 220"
+                  className="h-[196px] w-[196px] overflow-visible"
+                  role="img"
+                  aria-label="Encrypted action distribution pie chart"
+                  onMouseLeave={() => setHoveredSliceKey(null)}
+                >
+                  {pieSlices.map((slice) => {
+                    const isHovered = hoveredSliceKey === slice.key;
+                    const isDimmed =
+                      hoveredSliceKey !== null && hoveredSliceKey !== slice.key;
+                    if (slice.isFullCircle) {
+                      return (
+                        <circle
+                          key={slice.key}
+                          cx={110}
+                          cy={110}
+                          r={96}
+                          fill={slice.color}
+                          stroke="#121214"
+                          strokeWidth="2.5"
+                          onMouseEnter={() => setHoveredSliceKey(slice.key)}
+                          className="cursor-pointer transition-opacity duration-200"
+                          style={{ opacity: isDimmed ? 0.35 : 1 }}
                         />
+                      );
+                    }
+                    return (
+                      <path
+                        key={slice.key}
+                        d={buildPieSlicePath(
+                          110,
+                          110,
+                          isHovered ? 100 : 96,
+                          slice.startAngle,
+                          slice.endAngle
+                        )}
+                        fill={slice.color}
+                        stroke="#121214"
+                        strokeWidth="2.5"
+                        strokeLinejoin="round"
+                        onMouseEnter={() => setHoveredSliceKey(slice.key)}
+                        className="cursor-pointer transition-all duration-200"
+                        style={{ opacity: isDimmed ? 0.35 : 1 }}
+                      />
+                    );
+                  })}
+                </svg>
+              )}
+            </div>
+
+            {/* Right-Aligned % / # Unit Toggle */}
+            <div className="mt-4 flex justify-end">
+              <div
+                role="tablist"
+                aria-label="Breakdown display unit"
+                className="inline-flex items-center rounded-full border border-[#262629] bg-[#1A1A1E] p-0.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={breakdownUnit === "pct"}
+                  onClick={() => setBreakdownUnit("pct")}
+                  className={`rounded-full px-2.5 py-0.5 landing-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                    breakdownUnit === "pct"
+                      ? "bg-[#FA7029] text-[#0A0A0A]"
+                      : "text-[#8E8E93] hover:text-[#F5F5F7]"
+                  }`}
+                >
+                  %
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={breakdownUnit === "count"}
+                  onClick={() => setBreakdownUnit("count")}
+                  className={`rounded-full px-2.5 py-0.5 landing-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                    breakdownUnit === "count"
+                      ? "bg-[#FA7029] text-[#0A0A0A]"
+                      : "text-[#8E8E93] hover:text-[#F5F5F7]"
+                  }`}
+                >
+                  #
+                </button>
+              </div>
+            </div>
+
+            {/* 2-Column Compact Legend Grid */}
+            <div
+              className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2"
+              onMouseLeave={() => setHoveredSliceKey(null)}
+            >
+              {loading
+                ? Array.from({ length: 8 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="h-4 w-full animate-pulse rounded bg-[#202024]"
+                    />
+                  ))
+                : breakdownRows.map((row) => {
+                    const isActive = hoveredSliceKey === row.key;
+                    const isDimmed =
+                      hoveredSliceKey !== null && hoveredSliceKey !== row.key;
+                    return (
+                      <div
+                        key={row.key}
+                        onMouseEnter={() => setHoveredSliceKey(row.key)}
+                        className="flex min-w-0 items-center justify-between gap-2 rounded-md py-0.5 text-[11.5px] transition-opacity duration-150 cursor-pointer"
+                        style={{ opacity: isDimmed ? 0.45 : 1 }}
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: row.color }}
+                          />
+                          <span
+                            className={`truncate font-medium tracking-[0.02em] ${
+                              isActive ? "text-white" : "text-[#D4D4D8]"
+                            }`}
+                          >
+                            {row.label}
+                          </span>
+                        </div>
+                        <span className="shrink-0 landing-mono font-semibold tabular-nums text-[#F5F5F7]">
+                          {breakdownUnit === "pct"
+                            ? `${row.pct}%`
+                            : row.count.toLocaleString()}
+                        </span>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+            </div>
           </div>
         </section>
       </div>
