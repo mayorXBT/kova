@@ -4,9 +4,11 @@ import {
   http,
   isAddress,
   keccak256,
+  parseEventLogs,
   toFunctionSelector,
   type Address,
   type Hex,
+  type TransactionReceipt,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
@@ -81,8 +83,24 @@ async function ensureSchema(db: D1Database): Promise<void> {
       "CREATE TABLE IF NOT EXISTS links (vault_hash TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, linked_at INTEGER NOT NULL)"
     ),
     db.prepare("CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL)"),
+    db.prepare(
+      "CREATE TABLE IF NOT EXISTS notified_events (event_key TEXT PRIMARY KEY, notified_at INTEGER NOT NULL)"
+    ),
   ]);
   schemaReady = true;
+}
+
+async function claimEventNotification(db: D1Database, eventKey: string): Promise<boolean> {
+  const res = await db
+    .prepare("INSERT OR IGNORE INTO notified_events (event_key, notified_at) VALUES (?, ?)")
+    .bind(eventKey.toLowerCase(), Date.now())
+    .run();
+  return (res.meta.changes ?? 0) > 0;
+}
+
+async function pruneOldNotifiedEvents(db: D1Database): Promise<void> {
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  await db.prepare("DELETE FROM notified_events WHERE notified_at < ?").bind(cutoff).run();
 }
 
 async function getState(db: D1Database, key: string): Promise<string | null> {
@@ -267,19 +285,123 @@ async function watchWithClient(
 
   if (links.size > 0) {
     const logs = await client.getLogs({ address, event: VAULT_EVENT, fromBlock, toBlock });
-    for (const log of logs) {
-      const { vaultHash, eventType, timestamp } = log.args;
-      if (!vaultHash || eventType === undefined || timestamp === undefined) continue;
-      const chatId = links.get(vaultHash.toLowerCase());
-      if (chatId === undefined) continue;
-      const text = formatVaultNotification(Number(eventType), timestamp, log.transactionHash ?? undefined);
-      const res = await tg(env, "sendMessage", { chat_id: chatId, text });
-      if (!res?.ok) console.error(`[kova-bot] Failed to notify chat ${chatId}: ${res?.description ?? "unknown"}`);
-    }
+    await Promise.allSettled(
+      logs.map(async (log) => {
+        const { vaultHash, eventType, timestamp } = log.args;
+        if (!vaultHash || eventType === undefined || timestamp === undefined) return;
+        const chatId = links.get(vaultHash.toLowerCase());
+        if (chatId === undefined) return;
+        const eventKey = `${log.transactionHash ?? "pending"}:${log.logIndex ?? 0}`;
+        const claimed = await claimEventNotification(env.DB, eventKey);
+        if (!claimed) return;
+        const text = formatVaultNotification(Number(eventType), timestamp, log.transactionHash ?? undefined);
+        const res = await tg(env, "sendMessage", { chat_id: chatId, text });
+        if (!res?.ok) console.error(`[kova-bot] Failed to notify chat ${chatId}: ${res?.description ?? "unknown"}`);
+      })
+    );
     console.log(`[kova-bot] Scanned blocks ${fromBlock}-${toBlock}, events=${logs.length}, links=${links.size}`);
   }
 
   await setState(env.DB, "last_block", toBlock.toString());
+  await pruneOldNotifiedEvents(env.DB);
+}
+
+// ---------- instant push notification (verified on-chain via receipt) ----------
+
+const CORS_HEADERS: Record<string, string> = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+};
+
+async function notifyFromReceipt(env: Env, receipt: TransactionReceipt, expectedVault: Address): Promise<number> {
+  if (!env.TELEGRAM_BOT_TOKEN) return 0;
+  const vaultLower = expectedVault.toLowerCase();
+  const vaultLogs = receipt.logs.filter((l) => l.address.toLowerCase() === vaultLower);
+  if (vaultLogs.length === 0) return 0;
+
+  const parsed = parseEventLogs({
+    abi: [VAULT_EVENT],
+    eventName: "VaultEvent",
+    logs: vaultLogs,
+    strict: false,
+  });
+  if (parsed.length === 0) return 0;
+
+  let sentCount = 0;
+  await Promise.allSettled(
+    parsed.map(async (log) => {
+      const { vaultHash, eventType, timestamp } = log.args;
+      if (!vaultHash || eventType === undefined || timestamp === undefined) return;
+      const normalized = vaultHash.toLowerCase();
+      const row = await env.DB
+        .prepare("SELECT chat_id FROM links WHERE vault_hash = ?")
+        .bind(normalized)
+        .first<{ chat_id: number }>();
+      if (!row) return;
+
+      const eventKey = `${receipt.transactionHash}:${log.logIndex ?? 0}`;
+      const claimed = await claimEventNotification(env.DB, eventKey);
+      if (!claimed) return;
+
+      const text = formatVaultNotification(Number(eventType), timestamp, receipt.transactionHash);
+      const res = await tg(env, "sendMessage", { chat_id: row.chat_id, text });
+      if (res?.ok) {
+        sentCount += 1;
+      } else {
+        console.error(`[kova-bot] Instant notify failed for chat ${row.chat_id}: ${res?.description ?? "unknown"}`);
+      }
+    })
+  );
+
+  return sentCount;
+}
+
+async function handleInstantNotify(request: Request, env: Env): Promise<Response> {
+  const address = vaultAddress(env);
+  if (!address || !env.TELEGRAM_BOT_TOKEN) {
+    return Response.json({ ok: false, error: "Notifier not configured." }, { status: 503, headers: CORS_HEADERS });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400, headers: CORS_HEADERS });
+  }
+
+  const rawTxHash =
+    typeof body === "object" && body !== null && "txHash" in body
+      ? String((body as { txHash?: unknown }).txHash ?? "").trim()
+      : "";
+  if (!/^0x[0-9a-fA-F]{64}$/.test(rawTxHash)) {
+    return Response.json({ ok: false, error: "Valid txHash is required." }, { status: 400, headers: CORS_HEADERS });
+  }
+
+  await ensureSchema(env.DB);
+  const txHash = rawTxHash as Hex;
+
+  // Fetch receipt from the fastest healthy RPC (with fallback)
+  let receipt: TransactionReceipt | null = null;
+  for (const url of rpcUrls(env)) {
+    try {
+      const client = publicClient(env, url);
+      receipt = await client.getTransactionReceipt({ hash: txHash });
+      if (receipt) break;
+    } catch {
+      // Try next RPC if tx has not propagated to this node yet
+    }
+  }
+
+  if (!receipt) {
+    return Response.json(
+      { ok: false, pending: true, error: "Receipt not yet indexed on RPC; cron will catch it." },
+      { status: 202, headers: CORS_HEADERS }
+    );
+  }
+
+  const sent = await notifyFromReceipt(env, receipt, address);
+  return Response.json({ ok: true, sent }, { status: 200, headers: CORS_HEADERS });
 }
 
 // ---------- keeper ----------
@@ -396,6 +518,7 @@ async function runKeeper(env: Env): Promise<void> {
         delete backoff[actionKey];
         executed += 1;
         console.log(`[kova-keeper] Executed ${label} vault=${tag} tx=${txHash} block=${receipt.blockNumber}`);
+        await notifyFromReceipt(env, receipt, address).catch(() => {});
       } else {
         const f = fail();
         console.error(`[kova-keeper] Reverted ${label} vault=${tag} tx=${txHash} failures=${f.failures} retryIn=${f.backoffSeconds}s`);
@@ -451,6 +574,12 @@ async function runKeeper(env: Env): Promise<void> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "OPTIONS" && url.pathname === "/notify") {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+    if (request.method === "POST" && url.pathname === "/notify") {
+      return handleInstantNotify(request, env);
+    }
     if (request.method === "POST" && url.pathname === "/telegram") return handleWebhook(request, env);
     if (url.pathname === "/health") {
       return Response.json({
