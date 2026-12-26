@@ -74,6 +74,13 @@ export interface ProtocolStatsPayload {
     strategySaved: number;
     rebalanceTriggered: number;
   };
+  deltas: {
+    tvl24hPct: number;
+    wallets24h: number;
+    actions24h: number;
+    actionsDeltaPct: number | null;
+    alerts24h: number;
+  };
 }
 
 interface StatsCache {
@@ -156,28 +163,44 @@ async function readOnchainBalances(): Promise<{
   };
 }
 
-async function fetchWorkerAnalytics(): Promise<{
+async function fetchWorkerAnalytics(currentTvlUsd: number): Promise<{
   uniqueConnectedWallets: number;
+  connectedWallets24h: number;
   linkedTelegramVaults: number;
+  linkedAlerts24h: number;
+  tvl24hDeltaPct: number;
   funnel: Record<string, number>;
 }> {
   try {
-    const res = await fetch(ANALYTICS_SUMMARY_URL, { cache: "no-store" });
+    const sep = ANALYTICS_SUMMARY_URL.includes("?") ? "&" : "?";
+    const res = await fetch(
+      `${ANALYTICS_SUMMARY_URL}${sep}tvl=${encodeURIComponent(String(currentTvlUsd))}`,
+      { cache: "no-store" }
+    );
     if (!res.ok) throw new Error("summary failed");
     const data = (await res.json()) as {
       uniqueConnectedWallets?: number;
+      connectedWallets24h?: number;
       linkedTelegramVaults?: number;
+      linkedAlerts24h?: number;
+      tvl24hDeltaPct?: number;
       funnel?: Record<string, number>;
     };
     return {
       uniqueConnectedWallets: Number(data.uniqueConnectedWallets ?? 0),
+      connectedWallets24h: Number(data.connectedWallets24h ?? 0),
       linkedTelegramVaults: Number(data.linkedTelegramVaults ?? 0),
+      linkedAlerts24h: Number(data.linkedAlerts24h ?? 0),
+      tvl24hDeltaPct: Number(data.tvl24hDeltaPct ?? 0),
       funnel: data.funnel ?? {},
     };
   } catch {
     return {
       uniqueConnectedWallets: 0,
+      connectedWallets24h: 0,
       linkedTelegramVaults: 0,
+      linkedAlerts24h: 0,
+      tvl24hDeltaPct: 0,
       funnel: {},
     };
   }
@@ -267,11 +290,11 @@ async function computeFreshStats(): Promise<StatsCache> {
   if (inFlightStats) return inFlightStats;
 
   const promise = (async () => {
-    const [latestHex, balances, worker] = await Promise.all([
+    const [latestHex, balances] = await Promise.all([
       rpcCall<string>("eth_blockNumber", []),
       readOnchainBalances(),
-      fetchWorkerAnalytics(),
     ]);
+    const worker = await fetchWorkerAnalytics(balances.shieldedTvlUsd);
 
     const latestBlock = Number(BigInt(latestHex));
     const prev = statsCache;
@@ -375,6 +398,36 @@ async function computeFreshStats(): Promise<StatsCache> {
       }
     }
 
+    const nowSec = Math.floor(Date.now() / 1000);
+    const cutoff24h = nowSec - 86_400;
+    const cutoff48h = nowSec - 172_800;
+
+    let actions24h = 0;
+    let actionsPrev24h = 0;
+    const firstSeenByVault = new Map<string, number>();
+
+    for (const ev of eventTimestamps) {
+      if (ev.timestamp >= cutoff24h) actions24h += 1;
+      else if (ev.timestamp >= cutoff48h) actionsPrev24h += 1;
+      if (ev.vaultHash) {
+        const prevTs = firstSeenByVault.get(ev.vaultHash);
+        if (prevTs === undefined || ev.timestamp < prevTs) {
+          firstSeenByVault.set(ev.vaultHash, ev.timestamp);
+        }
+      }
+    }
+
+    let newOnchainVaults24h = 0;
+    for (const firstTs of firstSeenByVault.values()) {
+      if (firstTs >= cutoff24h) newOnchainVaults24h += 1;
+    }
+
+    const actionsDeltaPct =
+      actionsPrev24h > 0
+        ? Math.round(((actions24h - actionsPrev24h) / actionsPrev24h) * 1000) /
+          10
+        : null;
+
     const activeVaultsOnchain = vaultHashes.size;
     const payload: ProtocolStatsPayload = {
       updatedAt: Date.now(),
@@ -404,6 +457,13 @@ async function computeFreshStats(): Promise<StatsCache> {
         firstDeposit: Number(worker.funnel.first_deposit ?? 0),
         strategySaved: Number(worker.funnel.strategy_saved ?? 0),
         rebalanceTriggered: Number(worker.funnel.rebalance_triggered ?? 0),
+      },
+      deltas: {
+        tvl24hPct: worker.tvl24hDeltaPct,
+        wallets24h: Math.max(worker.connectedWallets24h, newOnchainVaults24h),
+        actions24h,
+        actionsDeltaPct,
+        alerts24h: worker.linkedAlerts24h,
       },
     };
 

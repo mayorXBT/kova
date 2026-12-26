@@ -63,6 +63,28 @@ function formatUsdCompact(val: number): string {
   })}`;
 }
 
+function DeltaPill({
+  value,
+  label,
+}: {
+  value: number;
+  label: string;
+}) {
+  const tone =
+    value > 0
+      ? "border-[#34D399]/30 bg-[#34D399]/10 text-[#34D399]"
+      : value < 0
+        ? "border-[#E5484D]/30 bg-[#E5484D]/10 text-[#FCA5A5]"
+        : "border-[#262629] bg-[#1A1A1E] text-[#8E8E93]";
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 landing-mono text-[10.5px] font-medium tabular-nums ${tone}`}
+    >
+      {label}
+    </span>
+  );
+}
+
 export function StatsDashboardClient() {
   const [stats, setStats] = useState<ProtocolStatsPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -270,9 +292,15 @@ export function StatsDashboardClient() {
           {loading ? (
             <div className="mt-4 h-9 w-28 animate-pulse rounded-lg bg-[#202024]" />
           ) : (
-            <p className="mt-3 landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
-              {formatUsdCompact(stats?.shieldedTvlUsd ?? 0)}
-            </p>
+            <div className="mt-3 flex flex-wrap items-baseline gap-2">
+              <p className="landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
+                {formatUsdCompact(stats?.shieldedTvlUsd ?? 0)}
+              </p>
+              <DeltaPill
+                value={stats?.deltas?.tvl24hPct ?? 0}
+                label={`${(stats?.deltas?.tvl24hPct ?? 0) > 0 ? "+" : ""}${(stats?.deltas?.tvl24hPct ?? 0).toFixed(1)}% 24h`}
+              />
+            </div>
           )}
           <p className="mt-1.5 text-[11.5px] text-[#6E6E73]">
             Aggregate cUSDC shielded pool
@@ -290,9 +318,15 @@ export function StatsDashboardClient() {
           {loading ? (
             <div className="mt-4 h-9 w-20 animate-pulse rounded-lg bg-[#202024]" />
           ) : (
-            <p className="mt-3 landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
-              {(stats?.uniqueConnectedWallets ?? 0).toLocaleString()}
-            </p>
+            <div className="mt-3 flex flex-wrap items-baseline gap-2">
+              <p className="landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
+                {(stats?.uniqueConnectedWallets ?? 0).toLocaleString()}
+              </p>
+              <DeltaPill
+                value={stats?.deltas?.wallets24h ?? 0}
+                label={`+${(stats?.deltas?.wallets24h ?? 0).toLocaleString()} today`}
+              />
+            </div>
           )}
           <p className="mt-1.5 text-[11.5px] text-[#6E6E73]">
             {stats
@@ -312,9 +346,25 @@ export function StatsDashboardClient() {
           {loading ? (
             <div className="mt-4 h-9 w-20 animate-pulse rounded-lg bg-[#202024]" />
           ) : (
-            <p className="mt-3 landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
-              {(stats?.totalEncryptedTxs ?? 0).toLocaleString()}
-            </p>
+            <div className="mt-3 flex flex-wrap items-baseline gap-2">
+              <p className="landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
+                {(stats?.totalEncryptedTxs ?? 0).toLocaleString()}
+              </p>
+              <DeltaPill
+                value={
+                  stats?.deltas?.actionsDeltaPct !== null &&
+                  stats?.deltas?.actionsDeltaPct !== undefined
+                    ? stats.deltas.actionsDeltaPct
+                    : (stats?.deltas?.actions24h ?? 0)
+                }
+                label={
+                  stats?.deltas?.actionsDeltaPct !== null &&
+                  stats?.deltas?.actionsDeltaPct !== undefined
+                    ? `${stats.deltas.actionsDeltaPct > 0 ? "+" : ""}${stats.deltas.actionsDeltaPct.toFixed(1)}% 24h`
+                    : `+${(stats?.deltas?.actions24h ?? 0).toLocaleString()} today`
+                }
+              />
+            </div>
           )}
           <p className="mt-1.5 text-[11.5px] text-[#6E6E73]">
             Confirmed FHE vault operations
@@ -332,9 +382,15 @@ export function StatsDashboardClient() {
           {loading ? (
             <div className="mt-4 h-9 w-20 animate-pulse rounded-lg bg-[#202024]" />
           ) : (
-            <p className="mt-3 landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
-              {(stats?.linkedTelegramVaults ?? 0).toLocaleString()}
-            </p>
+            <div className="mt-3 flex flex-wrap items-baseline gap-2">
+              <p className="landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
+                {(stats?.linkedTelegramVaults ?? 0).toLocaleString()}
+              </p>
+              <DeltaPill
+                value={stats?.deltas?.alerts24h ?? 0}
+                label={`+${(stats?.deltas?.alerts24h ?? 0).toLocaleString()} today`}
+              />
+            </div>
           )}
           <p className="mt-1.5 text-[11.5px] text-[#6E6E73]">
             Linked Telegram vaults ·{" "}
