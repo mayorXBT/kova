@@ -126,6 +126,16 @@ export function GasFaucetBanner({
 
       setSuccessTxHash(payload.txHash);
       setSuccessForAddress(address.toLowerCase());
+      void fetch(
+        process.env.NEXT_PUBLIC_BOT_ANALYTICS_EVENT_URL ||
+          "https://kova-bot.mayorstudiohub.workers.dev/analytics/event",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ event: "gas_claimed" }),
+          keepalive: true,
+        }
+      ).catch(() => {});
       if (typeof payload.claimsLeft === "number") {
         setStatus((prev) => ({
           claimsLeft: payload.claimsLeft ?? 0,

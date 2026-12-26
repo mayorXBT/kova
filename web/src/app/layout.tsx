@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import {
   Plus_Jakarta_Sans,
   Inter,
@@ -107,6 +108,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: ROOT_JSON_LD }}
         />
         <Providers>{children}</Providers>
+        <Analytics />
       </body>
     </html>
   );

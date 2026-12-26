@@ -35,6 +35,7 @@ const FOOTER_COLUMNS: FooterColumn[] = [
       { label: "Documentation", href: "/docs" },
       { label: "Whitepaper", href: "/Kova-Whitepaper.pdf", external: true },
       { label: "Roadmap", href: "/roadmap" },
+      { label: "Live Stats", href: "/stats" },
       { label: "Assets", href: "/assets" },
       { label: "Security", href: "/docs/security" },
       { label: "Telegram", href: TELEGRAM_URL, external: true },

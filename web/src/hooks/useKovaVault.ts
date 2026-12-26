@@ -948,6 +948,27 @@ export function useKovaVault() {
   useEffect(() => {
     if (!isConnected || !vaultHash) return;
     void fetchVaultEvents();
+
+    // Zero-PII session ping (sends only keccak256(address) vaultHash, never raw address or balances)
+    if (typeof window !== "undefined") {
+      const pingKey = `kova:analytics:connected:${vaultHash}`;
+      try {
+        if (!window.sessionStorage.getItem(pingKey)) {
+          window.sessionStorage.setItem(pingKey, "1");
+          const analyticsUrl =
+            process.env.NEXT_PUBLIC_BOT_ANALYTICS_EVENT_URL ||
+            "https://kova-bot.mayorstudiohub.workers.dev/analytics/event";
+          void fetch(analyticsUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ event: "wallet_connected", vaultHash }),
+            keepalive: true,
+          }).catch(() => {});
+        }
+      } catch {
+        // Ignore storage errors in restricted contexts
+      }
+    }
   }, [fetchVaultEvents, isConnected, vaultHash]);
 
   const recordReceiptEvents = useCallback(

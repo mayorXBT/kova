@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.66.0",
+    "@vercel/analytics": "^2.0.1",
     "@zama-fhe/relayer-sdk": "^0.4.1",
     "cobe": "^2.2.1",
     "gsap": "^3.15.1",
