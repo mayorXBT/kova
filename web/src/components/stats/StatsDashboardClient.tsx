@@ -213,7 +213,7 @@ export function StatsDashboardClient() {
   return (
     <main
       ref={rootRef}
-      className="relative mx-auto max-w-[1200px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14"
+      className="relative mx-auto max-w-[1200px] px-5 pb-24 pt-5 sm:px-8 sm:pt-7"
     >
       {/* Subtle Ambient Signal Orange Bloom */}
       <div
@@ -348,8 +348,8 @@ export function StatsDashboardClient() {
       {/* Main 2-Column Bento Analytics Grid */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Interactive Encrypted Activity Chart (7D / 30D / 1M) */}
-        <section className="kova-stat-card min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-6 lg:col-span-7 flex flex-col justify-between">
-          <div>
+        <section className="kova-stat-card min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-6 lg:col-span-7 flex flex-col">
+          <div className="flex flex-1 flex-col">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-[15px] font-semibold text-[#F5F5F7]">
@@ -414,9 +414,9 @@ export function StatsDashboardClient() {
             </div>
 
             {/* Dune-Style Bar Chart with Horizontal Gridlines, Crosshair, Floating Tooltip & Side Legend */}
-            <div className="mt-7 flex flex-col gap-5 sm:flex-row sm:items-center">
+            <div className="mt-6 flex flex-1 flex-col gap-5 sm:flex-row sm:items-stretch">
               {/* Chart Canvas */}
-              <div className="relative min-w-0 flex-1">
+              <div className="relative flex min-h-[260px] min-w-0 flex-1 flex-col justify-end sm:min-h-[300px]">
                 {/* Horizontal Subtle Gridlines */}
                 <div
                   aria-hidden="true"
@@ -486,7 +486,7 @@ export function StatsDashboardClient() {
                 <div
                   ref={barsContainerRef}
                   onMouseLeave={() => setHoveredBarIdx(null)}
-                  className="relative z-10 flex h-56 items-end gap-1.5 sm:gap-2.5"
+                  className="relative z-10 flex h-full min-h-[260px] flex-1 items-end gap-1.5 sm:min-h-[300px] sm:gap-2.5"
                 >
                   {(loading
                     ? Array.from({ length: 7 }).map((_, i) => ({
@@ -570,7 +570,7 @@ export function StatsDashboardClient() {
               </div>
 
               {/* Right-Side Compact Series Legend */}
-              <div className="flex shrink-0 flex-row gap-4 border-t border-[#232326] pt-3 text-[11px] text-[#8E8E93] sm:flex-col sm:items-end sm:gap-2.5 sm:border-t-0 sm:pt-0">
+              <div className="flex shrink-0 flex-row gap-4 border-t border-[#232326] pt-3 text-[11px] text-[#8E8E93] sm:flex-col sm:items-end sm:justify-center sm:gap-2.5 sm:border-t-0 sm:pt-0">
                 <div className="flex items-center gap-2">
                   <span>
                     Active vaults ({stats?.activeVaultsOnchain ?? 0})
