@@ -4,10 +4,15 @@ import { CONTRACT_ADDRESSES, VAULT_EVENT_LABELS } from "@/lib/contracts";
 
 export const dynamic = "force-dynamic";
 
-// Official BNB Chain Testnet archive-capable RPC (unpruned eth_getLogs)
-const ARCHIVE_RPC_URL = "https://bsc-prebsc-dataseed.bnbchain.org";
+// BSC Testnet RPC endpoints (fastest first, with automatic failover)
+const RPC_URLS = [
+  "https://bsc-testnet-rpc.publicnode.com",
+  "https://bsc-prebsc-dataseed.bnbchain.org",
+  "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+];
 // Exact block where KovaVault v4 (0x80DbbE2360dFa1a3140534d1Bc5fAF8BC54B00e5) was deployed
 const KOVA_VAULT_DEPLOY_BLOCK = 148962138;
+const FAST_RECENT_WINDOW = 3_000;
 const CHUNK_SIZE = 9500;
 const CONCURRENCY = 12;
 const CACHE_TTL_MS = 15_000;
@@ -46,23 +51,33 @@ const cache = new Map<string, CacheEntry>();
 const inFlightScans = new Map<string, Promise<CacheEntry>>();
 
 async function rpcCall<T>(method: string, params: unknown[]): Promise<T> {
-  const res = await fetch(ARCHIVE_RPC_URL, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    throw new Error(`RPC HTTP ${res.status}`);
+  let lastError: Error = new Error("RPC request failed");
+  for (const url of RPC_URLS) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        lastError = new Error(`RPC HTTP ${res.status}`);
+        continue;
+      }
+      const json = (await res.json()) as {
+        result?: T;
+        error?: { code?: number; message?: string };
+      };
+      if (json.error) {
+        lastError = new Error(json.error.message || "RPC error");
+        continue;
+      }
+      return json.result as T;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
   }
-  const json = (await res.json()) as {
-    result?: T;
-    error?: { code?: number; message?: string };
-  };
-  if (json.error) {
-    throw new Error(json.error.message || "RPC error");
-  }
-  return json.result as T;
+  throw lastError;
 }
 
 function decodeVaultEventLog(
@@ -125,10 +140,16 @@ export async function GET(request: NextRequest) {
       const latestBlock = Number(BigInt(latestHex));
 
       const prev = cache.get(vaultHash);
+      const recentFloor = Math.max(
+        KOVA_VAULT_DEPLOY_BLOCK,
+        latestBlock - FAST_RECENT_WINDOW
+      );
       const startBlock =
         prev && prev.latestBlock >= KOVA_VAULT_DEPLOY_BLOCK
           ? Math.min(prev.latestBlock + 1, latestBlock)
-          : KOVA_VAULT_DEPLOY_BLOCK;
+          : force
+            ? recentFloor
+            : KOVA_VAULT_DEPLOY_BLOCK;
 
       const ranges: Array<[number, number]> = [];
       for (let from = startBlock; from <= latestBlock; from += CHUNK_SIZE) {

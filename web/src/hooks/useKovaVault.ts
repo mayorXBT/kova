@@ -987,6 +987,17 @@ export function useKovaVault() {
         if (confirmed.length > 0) {
           recordedCount = confirmed.length;
           appendAndPersistEvents(confirmed);
+
+          // Push txHash to the Cloudflare Worker for <1s Telegram delivery (verified on-chain via receipt)
+          const notifyUrl =
+            process.env.NEXT_PUBLIC_BOT_NOTIFY_URL ||
+            "https://kova-bot.mayorstudiohub.workers.dev/notify";
+          void fetch(notifyUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ txHash: receipt.transactionHash }),
+            keepalive: true,
+          }).catch(() => {});
         }
       } catch {
         // Non-KovaVault transactions (e.g., TestUSDC faucet, WBNB wrap, PancakeSwap) won't emit VaultEvent
