@@ -1,19 +1,20 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  ArrowLeft,
-  ArrowUpRight,
-  Bell,
-  Fuel,
-  Lock,
-  RefreshCw,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import gsap from "gsap";
+import { ArrowUpRight, RefreshCw } from "lucide-react";
 import type { ProtocolStatsPayload } from "@/app/api/stats/route";
+import {
+  AnimatedOrangeShieldIcon,
+  HoverActivityIcon,
+  HoverBellIcon,
+  HoverFuelIcon,
+  HoverLockIcon,
+  HoverUsersIcon,
+} from "@/components/stats/AnimatedAnalyticsIcons";
+
+type ChartWindow = "7D" | "30D" | "1M";
 
 function formatUsdCompact(val: number): string {
   if (!Number.isFinite(val)) return "$0";
@@ -28,6 +29,11 @@ export function StatsDashboardClient() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [chartWindow, setChartWindow] = useState<ChartWindow>("7D");
+  const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const barsContainerRef = useRef<HTMLDivElement | null>(null);
 
   const loadStats = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
@@ -39,7 +45,7 @@ export function StatsDashboardClient() {
       const data = (await res.json()) as ProtocolStatsPayload;
       setStats(data);
     } catch {
-      setError("Unable to reach BSC Testnet RPC right now. Try refreshing.");
+      setError("Unable to reach RPC right now. Try refreshing.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -50,158 +56,213 @@ export function StatsDashboardClient() {
     void loadStats(false);
   }, [loadStats]);
 
-  const breakdownRows = stats
-    ? [
-        { label: "Confidential Deposits", count: stats.breakdown.deposits },
-        { label: "Confidential Withdrawals", count: stats.breakdown.withdrawals },
-        { label: "Encrypted Strategies Saved", count: stats.breakdown.strategiesSaved },
-        { label: "Strategy Fundings & Pulls", count: stats.breakdown.strategyFundings },
-        { label: "Blind Rebalances", count: stats.breakdown.blindRebalances },
-        { label: "Private Salary Splits", count: stats.breakdown.salarySplits },
-        { label: "Auto-Pay Rules & Runs", count: stats.breakdown.autoPay },
-        { label: "IF / ELSE Chainlink Rules", count: stats.breakdown.ifElseRules },
-        { label: "Principal Floor Updates", count: stats.breakdown.principalFloor },
-      ]
-    : [];
+  // Subtle staggered card entrance on initial data load
+  useEffect(() => {
+    if (loading || !rootRef.current) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
 
-  const maxBreakdown = Math.max(1, ...breakdownRows.map((r) => r.count));
-  const maxDaily = Math.max(
-    1,
-    ...(stats?.dailyActivity.map((d) => d.count) ?? [1])
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        ".kova-stat-card",
+        { y: 12, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.45,
+          stagger: 0.05,
+          ease: "power3.out",
+          clearProps: "transform",
+        }
+      );
+    }, rootRef);
+
+    return () => ctx.revert();
+  }, [loading]);
+
+  const activeSeries = useMemo(() => {
+    if (!stats) return [];
+    return stats.activitySeries?.[chartWindow] ?? stats.dailyActivity ?? [];
+  }, [stats, chartWindow]);
+
+  const windowTotal = useMemo(
+    () => activeSeries.reduce((sum, item) => sum + item.count, 0),
+    [activeSeries]
   );
 
+  const maxDaily = useMemo(
+    () => Math.max(1, ...activeSeries.map((d) => d.count)),
+    [activeSeries]
+  );
+
+  // Smooth bar grow animation whenever timeframe changes
+  useEffect(() => {
+    if (loading || !barsContainerRef.current) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        ".kova-bar-fill",
+        { scaleY: 0, transformOrigin: "bottom center" },
+        {
+          scaleY: 1,
+          duration: 0.42,
+          stagger: chartWindow === "7D" ? 0.035 : 0.012,
+          ease: "power3.out",
+        }
+      );
+    }, barsContainerRef);
+
+    return () => ctx.revert();
+  }, [chartWindow, loading, activeSeries.length]);
+
+  const breakdownRows = useMemo(() => {
+    if (!stats) return [];
+    return [
+      { label: "Confidential Deposits", count: stats.breakdown.deposits },
+      { label: "Confidential Withdrawals", count: stats.breakdown.withdrawals },
+      { label: "Strategies Saved", count: stats.breakdown.strategiesSaved },
+      { label: "Strategy Fundings & Pulls", count: stats.breakdown.strategyFundings },
+      { label: "Blind Rebalances", count: stats.breakdown.blindRebalances },
+      { label: "Private Salary Splits", count: stats.breakdown.salarySplits },
+      { label: "Auto-Pay Rules & Runs", count: stats.breakdown.autoPay },
+      { label: "IF / ELSE Rules", count: stats.breakdown.ifElseRules },
+      { label: "Principal Floor Updates", count: stats.breakdown.principalFloor },
+    ].sort((a, b) => b.count - a.count);
+  }, [stats]);
+
+  const maxBreakdown = Math.max(1, ...breakdownRows.map((r) => r.count));
+  const hoveredPoint =
+    hoveredBarIdx !== null ? activeSeries[hoveredBarIdx] : null;
+
   return (
-    <main className="relative mx-auto max-w-[1200px] px-5 pb-24 pt-12 sm:px-8 sm:pt-16">
+    <main
+      ref={rootRef}
+      className="relative mx-auto max-w-[1200px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14"
+    >
       {/* Subtle Ambient Signal Orange Bloom */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[320px] w-[680px] max-w-full -translate-x-1/2 rounded-full opacity-20 blur-[110px]"
+        className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[300px] w-[680px] max-w-full -translate-x-1/2 rounded-full opacity-[0.16] blur-[120px]"
         style={{
           background:
             "radial-gradient(circle, #FA7029 0%, rgba(250, 112, 41, 0) 70%)",
         }}
       />
 
-      {/* Top Header */}
-      <div className="border-b border-[#242428] pb-10">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-[13px] text-[#8E8E93] transition-colors hover:text-[#F5F5F7]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Kova</span>
-          </Link>
-
-          <div className="flex flex-wrap items-center gap-2.5 text-[12px] landing-mono text-[#8E8E93]">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/30 bg-[#34D399]/10 px-3 py-1 text-[#34D399]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
-              <span>BSC Testnet · Chain 97</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => void loadStats(true)}
-              disabled={refreshing || loading}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#242428] bg-[#141414] px-3 py-1 text-[#F5F5F7] transition-colors hover:border-[#3A3A3F] disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw
-                className={`h-3 w-3 ${refreshing ? "animate-spin text-[#FA7029]" : ""}`}
-              />
-              <span>Refresh</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-8 max-w-[760px]">
-          <p className="landing-mono text-[11px] uppercase tracking-[0.14em] text-[#FA7029]">
-            Zero-Leak Protocol Analytics
-          </p>
-          <h1 className="mt-3 text-[34px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#F5F5F7] sm:text-[46px]">
-            Live protocol activity,{" "}
-            <span className="text-[#FA7029]">zero user exposure.</span>
+      {/* Clean Minimal Top Bar: Kova Analytics on Left, Refresh on Right */}
+      <div className="flex items-center justify-between gap-4 border-b border-[#232326] pb-7">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#F5F5F7] sm:text-[36px]">
+            Kova <span className="text-[#FA7029]">Analytics</span>
           </h1>
-          <p className="mt-4 text-[15.5px] leading-[1.65] text-[#8E8E93]">
-            Aggregate on-chain telemetry from KovaVault v4 and ERC-7984 cUSDC on
-            BNB Smart Chain Testnet. No individual wallet balances, trade
-            amounts, or plaintext weights are ever tracked or stored.
+          <p className="mt-1.5 text-[13.5px] text-[#8E8E93]">
+            Aggregate confidential vault activity, zero individual exposure.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => void loadStats(true)}
+          disabled={refreshing || loading}
+          className="group inline-flex shrink-0 items-center gap-2 rounded-full border border-[#262629] bg-[#141416] px-4 py-2 text-xs font-medium text-[#F5F5F7] transition-all hover:border-[#FA7029]/45 hover:bg-[#1A1A1E] disabled:opacity-50 cursor-pointer"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 text-[#8E8E93] transition-transform duration-300 group-hover:rotate-90 group-hover:text-[#FA7029] ${
+              refreshing ? "animate-spin text-[#FA7029]" : ""
+            }`}
+          />
+          <span>Refresh</span>
+        </button>
       </div>
 
       {error && (
-        <div className="mt-8 rounded-2xl border border-[#E5484D]/35 bg-[#E5484D]/10 px-4 py-3 text-xs text-[#FCA5A5]">
+        <div className="mt-6 rounded-2xl border border-[#E5484D]/35 bg-[#E5484D]/10 px-4 py-3 text-xs text-[#FCA5A5]">
           {error}
         </div>
       )}
 
-      {/* Top 4 KPI Cards */}
-      <section className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* 1. Aggregate Shielded TVL */}
-        <div className="min-w-0 rounded-2xl border border-[#242428] bg-[#141414] p-5">
+      {/* Top 4 Bento KPI Cards */}
+      <section className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 1. Shielded TVL */}
+        <div className="kova-stat-card group min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-5 transition-colors hover:border-[#34343B]">
           <div className="flex items-center justify-between text-xs text-[#8E8E93]">
-            <span>Shielded TVL (Aggregate)</span>
-            <Lock className="h-3.5 w-3.5 text-[#FA7029]" />
+            <span>Shielded TVL</span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#232326] bg-[#17171A] text-[#FA7029] transition-colors group-hover:border-[#FA7029]/40">
+              <HoverLockIcon size={15} />
+            </span>
           </div>
           {loading ? (
-            <div className="mt-3 h-8 w-28 animate-pulse rounded-lg bg-[#232328]" />
+            <div className="mt-4 h-9 w-28 animate-pulse rounded-lg bg-[#202024]" />
           ) : (
-            <p className="mt-2.5 landing-mono text-[28px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
+            <p className="mt-3 landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
               {formatUsdCompact(stats?.shieldedTvlUsd ?? 0)}
             </p>
           )}
           <p className="mt-1.5 text-[11.5px] text-[#6E6E73]">
-            Total TestUSDC wrapped in cUSDC
+            Aggregate cUSDC shielded pool
           </p>
         </div>
 
         {/* 2. Connected Wallets */}
-        <div className="min-w-0 rounded-2xl border border-[#242428] bg-[#141414] p-5">
+        <div className="kova-stat-card group min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-5 transition-colors hover:border-[#34343B]">
           <div className="flex items-center justify-between text-xs text-[#8E8E93]">
             <span>Connected Wallets</span>
-            <Users className="h-3.5 w-3.5 text-[#FA7029]" />
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#232326] bg-[#17171A] text-[#FA7029] transition-colors group-hover:border-[#FA7029]/40">
+              <HoverUsersIcon size={15} />
+            </span>
           </div>
           {loading ? (
-            <div className="mt-3 h-8 w-20 animate-pulse rounded-lg bg-[#232328]" />
+            <div className="mt-4 h-9 w-20 animate-pulse rounded-lg bg-[#202024]" />
           ) : (
-            <p className="mt-2.5 landing-mono text-[28px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
+            <p className="mt-3 landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
               {(stats?.uniqueConnectedWallets ?? 0).toLocaleString()}
             </p>
           )}
           <p className="mt-1.5 text-[11.5px] text-[#6E6E73]">
             {stats
-              ? `${stats.activeVaultsOnchain} unique vaults active on-chain`
-              : "Hashed via keccak256 only"}
+              ? `${stats.activeVaultsOnchain} unique vaults on-chain`
+              : "Tracked via one-way vaultHash"}
           </p>
         </div>
 
-        {/* 3. Encrypted Transactions */}
-        <div className="min-w-0 rounded-2xl border border-[#242428] bg-[#141414] p-5">
+        {/* 3. Encrypted Actions */}
+        <div className="kova-stat-card group min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-5 transition-colors hover:border-[#34343B]">
           <div className="flex items-center justify-between text-xs text-[#8E8E93]">
             <span>Encrypted Actions</span>
-            <Activity className="h-3.5 w-3.5 text-[#FA7029]" />
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#232326] bg-[#17171A] text-[#FA7029] transition-colors group-hover:border-[#FA7029]/40">
+              <HoverActivityIcon size={15} />
+            </span>
           </div>
           {loading ? (
-            <div className="mt-3 h-8 w-20 animate-pulse rounded-lg bg-[#232328]" />
+            <div className="mt-4 h-9 w-20 animate-pulse rounded-lg bg-[#202024]" />
           ) : (
-            <p className="mt-2.5 landing-mono text-[28px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
+            <p className="mt-3 landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
               {(stats?.totalEncryptedTxs ?? 0).toLocaleString()}
             </p>
           )}
           <p className="mt-1.5 text-[11.5px] text-[#6E6E73]">
-            Verified KovaVault VaultEvents
+            Confirmed FHE vault operations
           </p>
         </div>
 
-        {/* 4. Telegram & Faucet Health */}
-        <div className="min-w-0 rounded-2xl border border-[#242428] bg-[#141414] p-5">
+        {/* 4. Linked Alerts */}
+        <div className="kova-stat-card group min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-5 transition-colors hover:border-[#34343B]">
           <div className="flex items-center justify-between text-xs text-[#8E8E93]">
-            <span>Zero-Leak Alerts</span>
-            <Bell className="h-3.5 w-3.5 text-[#FA7029]" />
+            <span>Instant Alerts</span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#232326] bg-[#17171A] text-[#FA7029] transition-colors group-hover:border-[#FA7029]/40">
+              <HoverBellIcon size={15} />
+            </span>
           </div>
           {loading ? (
-            <div className="mt-3 h-8 w-20 animate-pulse rounded-lg bg-[#232328]" />
+            <div className="mt-4 h-9 w-20 animate-pulse rounded-lg bg-[#202024]" />
           ) : (
-            <p className="mt-2.5 landing-mono text-[28px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
+            <p className="mt-3 landing-mono text-[30px] font-semibold tabular-nums tracking-tight text-[#F5F5F7]">
               {(stats?.linkedTelegramVaults ?? 0).toLocaleString()}
             </p>
           )}
@@ -214,74 +275,147 @@ export function StatsDashboardClient() {
         </div>
       </section>
 
-      {/* Main 2-Column Analytics Grid */}
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: 7-Day Encrypted Activity Chart */}
-        <section className="min-w-0 rounded-2xl border border-[#242428] bg-[#141414] p-6 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[#F5F5F7]">
-                7-Day Encrypted Activity
-              </h2>
-              <p className="mt-0.5 text-xs text-[#8E8E93]">
-                Daily metadata-safe VaultEvents confirmed on BSC Testnet (UTC)
-              </p>
-            </div>
-            <span className="landing-mono text-[11px] text-[#6E6E73]">
-              KovaVault v4
-            </span>
-          </div>
+      {/* Main 2-Column Bento Analytics Grid */}
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: Interactive Encrypted Activity Chart (7D / 30D / 1M) */}
+        <section className="kova-stat-card min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-6 lg:col-span-7 flex flex-col justify-between">
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[15px] font-semibold text-[#F5F5F7]">
+                  Encrypted Activity
+                </h2>
+                <p className="mt-1 text-xs text-[#8E8E93]">
+                  {hoveredPoint ? (
+                    <span>
+                      <strong className="landing-mono font-medium text-[#FA7029]">
+                        {hoveredPoint.count}
+                      </strong>{" "}
+                      {hoveredPoint.count === 1 ? "action" : "actions"} on{" "}
+                      <span className="text-[#F5F5F7]">
+                        {hoveredPoint.label}
+                      </span>
+                    </span>
+                  ) : (
+                    <span>
+                      <strong className="landing-mono font-medium text-[#F5F5F7]">
+                        {windowTotal.toLocaleString()}
+                      </strong>{" "}
+                      actions in{" "}
+                      {chartWindow === "7D"
+                        ? "the past 7 days"
+                        : chartWindow === "30D"
+                          ? "the past 30 days"
+                          : "this month"}
+                    </span>
+                  )}
+                </p>
+              </div>
 
-          <div className="mt-8 grid h-48 grid-cols-7 items-end gap-2 sm:gap-3">
-            {(stats?.dailyActivity ?? Array.from({ length: 7 })).map(
-              (day, idx) => {
-                const count =
-                  day && typeof day === "object" && "count" in day
-                    ? day.count
-                    : 0;
-                const label =
-                  day && typeof day === "object" && "label" in day
-                    ? day.label
-                    : "";
+              {/* Clean Segmented Timeframe Selector: 7D / 30D / 1M */}
+              <div
+                role="tablist"
+                aria-label="Activity timeframe"
+                className="inline-flex items-center rounded-full border border-[#232326] bg-[#0B0B0C] p-0.5"
+              >
+                {(["7D", "30D", "1M"] as ChartWindow[]).map((tf) => {
+                  const active = chartWindow === tf;
+                  return (
+                    <button
+                      key={tf}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setHoveredBarIdx(null);
+                        setChartWindow(tf);
+                      }}
+                      className={`rounded-full px-3 py-1 landing-mono text-[11px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? "bg-[#FA7029] text-[#0A0A0A]"
+                          : "text-[#8E8E93] hover:text-[#F5F5F7]"
+                      }`}
+                    >
+                      {tf}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bar Chart Area */}
+            <div
+              ref={barsContainerRef}
+              onMouseLeave={() => setHoveredBarIdx(null)}
+              className="mt-8 flex h-52 items-end gap-1 sm:gap-2"
+            >
+              {(loading
+                ? Array.from({ length: 7 }).map((_, i) => ({
+                    date: String(i),
+                    label: "",
+                    count: 0,
+                  }))
+                : activeSeries
+              ).map((day, idx) => {
                 const pct =
-                  count > 0 ? Math.max(10, Math.round((count / maxDaily) * 100)) : 4;
+                  day.count > 0
+                    ? Math.max(10, Math.round((day.count / maxDaily) * 100))
+                    : 4;
+                const isHovered = hoveredBarIdx === idx;
+                const showLabel =
+                  chartWindow === "7D" ||
+                  idx === 0 ||
+                  idx === activeSeries.length - 1 ||
+                  idx % 6 === 0;
+
                 return (
                   <div
-                    key={label || idx}
-                    className="group flex h-full flex-col items-center justify-end gap-2"
+                    key={`${chartWindow}-${day.date || idx}`}
+                    onMouseEnter={() => setHoveredBarIdx(idx)}
+                    className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
                   >
-                    <span className="landing-mono text-[11px] tabular-nums text-[#8E8E93] transition-colors group-hover:text-[#FA7029]">
-                      {loading ? "" : count}
-                    </span>
+                    {chartWindow === "7D" && (
+                      <span
+                        className={`landing-mono text-[11px] tabular-nums transition-colors ${
+                          isHovered ? "text-[#FA7029]" : "text-[#8E8E93]"
+                        }`}
+                      >
+                        {loading ? "" : day.count}
+                      </span>
+                    )}
                     <div className="flex w-full flex-1 items-end">
                       <div
                         style={{ height: `${loading ? 14 : pct}%` }}
-                        className={`w-full rounded-t-lg transition-all duration-300 ${
-                          count > 0
-                            ? "bg-[#FA7029]/85 group-hover:bg-[#FA7029]"
-                            : "bg-[#232328]"
+                        className={`kova-bar-fill w-full rounded-t-md transition-colors duration-200 ${
+                          day.count > 0
+                            ? isHovered
+                              ? "bg-[#FA7029]"
+                              : "bg-[#FA7029]/75"
+                            : isHovered
+                              ? "bg-[#34343B]"
+                              : "bg-[#202024]"
                         }`}
                       />
                     </div>
-                    <span className="landing-mono text-[10px] text-[#6E6E73]">
-                      {label}
+                    <span className="h-3.5 truncate landing-mono text-[10px] text-[#6E6E73]">
+                      {showLabel ? day.label : ""}
                     </span>
                   </div>
                 );
-              }
-            )}
+              })}
+            </div>
           </div>
 
-          {/* Faucet & Contract Strip */}
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#232326] pt-4 text-xs text-[#8E8E93]">
+          {/* Bottom Utility Strip: Gas Faucet + Vault App CTA */}
+          <div className="group mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#232326] pt-4 text-xs text-[#8E8E93]">
             <div className="flex items-center gap-2">
-              <Fuel className="h-3.5 w-3.5 text-[#FA7029]" />
+              <HoverFuelIcon className="text-[#FA7029]" size={15} />
               <span>
-                Built-in Gas Faucet:{" "}
+                Gas Faucet Pool:{" "}
                 <strong className="landing-mono font-medium text-[#F5F5F7]">
                   {stats?.faucetBalanceTbnb ?? "0.0000"} tBNB
                 </strong>{" "}
-                ({stats?.faucetClaimsLeft ?? 0} claims remaining)
+                ({stats?.faucetClaimsLeft ?? 0} claims left)
               </span>
             </div>
             <Link
@@ -294,11 +428,11 @@ export function StatsDashboardClient() {
           </div>
         </section>
 
-        {/* Right: Action Breakdown */}
-        <section className="min-w-0 rounded-2xl border border-[#242428] bg-[#141414] p-6 lg:col-span-5">
+        {/* Right: Encrypted Action Breakdown */}
+        <section className="kova-stat-card min-w-0 rounded-2xl border border-[#232326] bg-[#121214] p-6 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[15px] font-semibold text-[#F5F5F7]">
-              Encrypted Action Breakdown
+              Action Breakdown
             </h2>
             <span className="landing-mono text-[11px] text-[#6E6E73]">
               All-time
@@ -307,10 +441,10 @@ export function StatsDashboardClient() {
 
           <div className="mt-5 space-y-3.5">
             {loading
-              ? Array.from({ length: 6 }).map((_, i) => (
+              ? Array.from({ length: 7 }).map((_, i) => (
                   <div
                     key={i}
-                    className="h-6 w-full animate-pulse rounded-lg bg-[#232328]"
+                    className="h-6 w-full animate-pulse rounded-lg bg-[#202024]"
                   />
                 ))
               : breakdownRows.map((row) => {
@@ -319,17 +453,19 @@ export function StatsDashboardClient() {
                       ? Math.max(6, Math.round((row.count / maxBreakdown) * 100))
                       : 0;
                   return (
-                    <div key={row.label} className="space-y-1.5">
+                    <div key={row.label} className="group space-y-1.5">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-[#D4D4D8]">{row.label}</span>
+                        <span className="text-[#D4D4D8] transition-colors group-hover:text-white">
+                          {row.label}
+                        </span>
                         <span className="landing-mono tabular-nums text-[#F5F5F7]">
                           {row.count.toLocaleString()}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#232328]">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1E1E22]">
                         <div
                           style={{ width: `${widthPct}%` }}
-                          className="h-full rounded-full bg-[#FA7029] transition-all duration-300"
+                          className="h-full rounded-full bg-[#FA7029]/85 transition-all duration-300 group-hover:bg-[#FA7029]"
                         />
                       </div>
                     </div>
@@ -339,12 +475,10 @@ export function StatsDashboardClient() {
         </section>
       </div>
 
-      {/* Zero-Leak Privacy Guarantee Card */}
-      <section className="mt-6 flex flex-col gap-4 rounded-2xl border border-[#242428] bg-[#141414] p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#34D399]/30 bg-[#34D399]/10 text-[#34D399]">
-            <ShieldCheck className="h-4 w-4" />
-          </span>
+      {/* Privacy-First Analytics Guarantee (with Signal Orange Animated Icon) */}
+      <section className="kova-stat-card group mt-6 flex flex-col gap-4 rounded-2xl border border-[#232326] bg-[#121214] p-6 transition-colors hover:border-[#FA7029]/35 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3.5">
+          <AnimatedOrangeShieldIcon />
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-[#F5F5F7]">
               Privacy-first analytics guarantee
@@ -352,10 +486,10 @@ export function StatsDashboardClient() {
             <p className="mt-1 text-xs leading-relaxed text-[#8E8E93]">
               Kova tracks aggregate protocol health and cookie-free page traffic
               only. Connected wallet counts use one-way{" "}
-              <code className="landing-mono text-[#D4D4D8]">
+              <code className="landing-mono text-[#FA7029]/90">
                 keccak256(address)
               </code>{" "}
-              hashes, and individual balances, weights, and transfers remain
+              hashes, while individual balances, weights, and transfers remain
               encrypted under Zama FHEVM.
             </p>
           </div>
@@ -365,10 +499,10 @@ export function StatsDashboardClient() {
             href={`https://testnet.bscscan.com/address/${stats.vaultAddress}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#242428] bg-[#0F0F10] px-3.5 py-2 landing-mono text-[11.5px] text-[#F5F5F7] transition-colors hover:border-[#3A3A3F]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#262629] bg-[#0B0B0C] px-4 py-2 landing-mono text-[11.5px] text-[#F5F5F7] transition-colors hover:border-[#FA7029]/45 hover:text-[#FA7029]"
           >
             <span>Verify on BscScan</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-[#8E8E93]" />
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
         )}
       </section>

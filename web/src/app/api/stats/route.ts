@@ -61,6 +61,11 @@ export interface ProtocolStatsPayload {
     label: string;
     count: number;
   }>;
+  activitySeries: {
+    "7D": Array<{ date: string; label: string; count: number }>;
+    "30D": Array<{ date: string; label: string; count: number }>;
+    "1M": Array<{ date: string; label: string; count: number }>;
+  };
   funnel: {
     walletConnected: number;
     gasClaimed: number;
@@ -178,16 +183,50 @@ async function fetchWorkerAnalytics(): Promise<{
 }
 
 function buildDailySeries(
-  events: Array<{ eventType: number; timestamp: number }>
+  events: Array<{ eventType: number; timestamp: number }>,
+  numDays = 7
 ): Array<{ date: string; label: string; count: number }> {
   const days: Array<{ date: string; label: string; count: number }> = [];
   const byDate = new Map<string, number>();
   const now = new Date();
 
-  for (let i = 6; i >= 0; i--) {
+  for (let i = numDays - 1; i >= 0; i--) {
     const d = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i)
     );
+    const iso = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    days.push({ date: iso, label, count: 0 });
+    byDate.set(iso, 0);
+  }
+
+  for (const ev of events) {
+    if (!ev.timestamp) continue;
+    const iso = new Date(ev.timestamp * 1000).toISOString().slice(0, 10);
+    if (byDate.has(iso)) {
+      byDate.set(iso, (byDate.get(iso) ?? 0) + 1);
+    }
+  }
+
+  return days.map((d) => ({ ...d, count: byDate.get(d.date) ?? 0 }));
+}
+
+function buildCurrentMonthSeries(
+  events: Array<{ eventType: number; timestamp: number }>
+): Array<{ date: string; label: string; count: number }> {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const todayDate = now.getUTCDate();
+  const days: Array<{ date: string; label: string; count: number }> = [];
+  const byDate = new Map<string, number>();
+
+  for (let day = 1; day <= todayDate; day++) {
+    const d = new Date(Date.UTC(year, month, day));
     const iso = d.toISOString().slice(0, 10);
     const label = d.toLocaleDateString("en-US", {
       month: "short",
@@ -338,7 +377,12 @@ async function computeFreshStats(): Promise<StatsCache> {
       faucetBalanceTbnb: balances.faucetBalanceTbnb,
       faucetClaimsLeft: balances.faucetClaimsLeft,
       breakdown,
-      dailyActivity: buildDailySeries(eventTimestamps),
+      dailyActivity: buildDailySeries(eventTimestamps, 7),
+      activitySeries: {
+        "7D": buildDailySeries(eventTimestamps, 7),
+        "30D": buildDailySeries(eventTimestamps, 30),
+        "1M": buildCurrentMonthSeries(eventTimestamps),
+      },
       funnel: {
         walletConnected: Number(worker.funnel.wallet_connected ?? 0),
         gasClaimed: Number(worker.funnel.gas_claimed ?? 0),
