@@ -77,8 +77,8 @@ function readFaucetPrivateKey(): Hex | null {
 }
 
 function computeClaimsLeft(balanceWei: bigint): number {
-  if (balanceWei < CLAIM_AMOUNT_WEI) return 0;
-  return Number(balanceWei / CLAIM_AMOUNT_WEI);
+  if (balanceWei < CLAIM_AMOUNT_WEI + MIN_GAS_BUFFER_WEI) return 0;
+  return Number((balanceWei - MIN_GAS_BUFFER_WEI) / CLAIM_AMOUNT_WEI);
 }
 
 export async function GET() {
@@ -88,7 +88,7 @@ export async function GET() {
       address: FAUCET_ADDRESS,
     });
     const claimsLeft = computeClaimsLeft(balanceWei);
-    const empty = balanceWei < CLAIM_AMOUNT_WEI + MIN_GAS_BUFFER_WEI;
+    const empty = claimsLeft === 0;
 
     return NextResponse.json(
       {

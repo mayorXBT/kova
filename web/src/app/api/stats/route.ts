@@ -15,9 +15,9 @@ const FAUCET_ADDRESS: Address = "0xc4CD508B0a0C75beaf80f238a73F460e2Ee54357";
 const FAUCET_CLAIM_WEI = 3_000_000_000_000_000n; // 0.003 tBNB
 const KOVA_VAULT_DEPLOY_BLOCK = 148962138;
 const CHUNK_SIZE = 9_500;
-const CONCURRENCY = 12;
+const CONCURRENCY = 20;
 const CACHE_TTL_MS = 30_000;
-const STALE_TTL_MS = 180_000;
+const STALE_TTL_MS = 300_000;
 
 const VAULT_EVENT_TOPIC0 = keccak256(toHex("VaultEvent(bytes32,uint8,uint64)"));
 
@@ -95,34 +95,44 @@ interface StatsCache {
 let statsCache: StatsCache | null = null;
 let inFlightStats: Promise<StatsCache> | null = null;
 
-async function rpcCall<T>(method: string, params: unknown[]): Promise<T> {
+async function rpcCallSingle<T>(url: string, method: string, params: unknown[]): Promise<T> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
+  const json = (await res.json()) as {
+    result?: T;
+    error?: { message?: string };
+  };
+  if (json.error) throw new Error(json.error.message || "RPC error");
+  return json.result as T;
+}
+
+async function rpcCall<T>(method: string, params: unknown[], preferredUrl?: string): Promise<T> {
+  const ordered = preferredUrl
+    ? [preferredUrl, ...RPC_URLS.filter((u) => u !== preferredUrl)]
+    : RPC_URLS;
   let lastError: Error = new Error("RPC failed");
-  for (const url of RPC_URLS) {
+  for (const url of ordered) {
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        lastError = new Error(`RPC HTTP ${res.status}`);
-        continue;
-      }
-      const json = (await res.json()) as {
-        result?: T;
-        error?: { message?: string };
-      };
-      if (json.error) {
-        lastError = new Error(json.error.message || "RPC error");
-        continue;
-      }
-      return json.result as T;
+      return await rpcCallSingle<T>(url, method, params);
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
     }
   }
   throw lastError;
+}
+
+async function raceFastestBlockNumber(): Promise<{ url: string; latestHex: string }> {
+  return Promise.any(
+    RPC_URLS.map(async (url) => {
+      const latestHex = await rpcCallSingle<string>(url, "eth_blockNumber", []);
+      return { url, latestHex };
+    })
+  );
 }
 
 async function readOnchainBalances(): Promise<{
@@ -290,11 +300,11 @@ async function computeFreshStats(): Promise<StatsCache> {
   if (inFlightStats) return inFlightStats;
 
   const promise = (async () => {
-    const [latestHex, balances] = await Promise.all([
-      rpcCall<string>("eth_blockNumber", []),
+    const [{ url: fastestRpc, latestHex }, balances] = await Promise.all([
+      raceFastestBlockNumber(),
       readOnchainBalances(),
     ]);
-    const worker = await fetchWorkerAnalytics(balances.shieldedTvlUsd);
+    const workerPromise = fetchWorkerAnalytics(balances.shieldedTvlUsd);
 
     const latestBlock = Number(BigInt(latestHex));
     const prev = statsCache;
@@ -317,14 +327,18 @@ async function computeFreshStats(): Promise<StatsCache> {
       const slice = ranges.slice(i, i + CONCURRENCY);
       const settled = await Promise.allSettled(
         slice.map(([from, to]) =>
-          rpcCall<RawRpcLog[]>("eth_getLogs", [
-            {
-              address: CONTRACT_ADDRESSES.kovaVault,
-              topics: [VAULT_EVENT_TOPIC0],
-              fromBlock: "0x" + from.toString(16),
-              toBlock: "0x" + to.toString(16),
-            },
-          ])
+          rpcCall<RawRpcLog[]>(
+            "eth_getLogs",
+            [
+              {
+                address: CONTRACT_ADDRESSES.kovaVault,
+                topics: [VAULT_EVENT_TOPIC0],
+                fromBlock: "0x" + from.toString(16),
+                toBlock: "0x" + to.toString(16),
+              },
+            ],
+            fastestRpc
+          )
         )
       );
 
@@ -428,6 +442,7 @@ async function computeFreshStats(): Promise<StatsCache> {
           10
         : null;
 
+    const worker = await workerPromise;
     const activeVaultsOnchain = vaultHashes.size;
     const payload: ProtocolStatsPayload = {
       updatedAt: Date.now(),

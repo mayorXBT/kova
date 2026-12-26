@@ -6,13 +6,14 @@ import gsap from "gsap";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import type { ProtocolStatsPayload } from "@/app/api/stats/route";
 import {
-  AnimatedOrangeShieldIcon,
   HoverActivityIcon,
   HoverBellIcon,
   HoverFuelIcon,
   HoverLockIcon,
   HoverUsersIcon,
 } from "@/components/stats/AnimatedAnalyticsIcons";
+
+const STATS_CACHE_KEY = "kova:stats:cache:v1";
 
 type ChartWindow = "7D" | "30D" | "1M";
 type BreakdownUnit = "pct" | "count";
@@ -87,6 +88,22 @@ function DeltaText({ value }: { value: number }) {
   );
 }
 
+function computeHamiltonPercents(counts: number[]): number[] {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (total <= 0) return counts.map(() => 0);
+  const exact = counts.map((c) => (c / total) * 100);
+  const floors = exact.map((e) => Math.floor(e));
+  let rem = 100 - floors.reduce((a, b) => a + b, 0);
+  const order = exact
+    .map((e, idx) => ({ idx, frac: e - floors[idx], count: counts[idx] }))
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.frac - a.frac);
+  for (let i = 0; i < rem && order.length > 0; i++) {
+    floors[order[i % order.length].idx] += 1;
+  }
+  return floors;
+}
+
 export function StatsDashboardClient() {
   const [stats, setStats] = useState<ProtocolStatsPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -102,13 +119,17 @@ export function StatsDashboardClient() {
 
   const loadStats = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
-    else setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/stats", { cache: "no-store" });
       if (!res.ok) throw new Error("Failed to load stats");
       const data = (await res.json()) as ProtocolStatsPayload;
       setStats(data);
+      try {
+        window.localStorage.setItem(STATS_CACHE_KEY, JSON.stringify(data));
+      } catch {
+        // Ignore storage quota errors
+      }
     } catch {
       setError("Unable to reach RPC right now. Try refreshing.");
     } finally {
@@ -117,7 +138,20 @@ export function StatsDashboardClient() {
     }
   }, []);
 
+  // Instant <1ms hydration from localStorage cache, followed by live background refresh
   useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STATS_CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as ProtocolStatsPayload;
+        if (cached && typeof cached.totalEncryptedTxs === "number") {
+          setStats(cached);
+          setLoading(false);
+        }
+      }
+    } catch {
+      // Ignore corrupt cache
+    }
     void loadStats(false);
   }, [loadStats]);
 
@@ -201,10 +235,11 @@ export function StatsDashboardClient() {
     ].sort((a, b) => b.count - a.count);
 
     const total = raw.reduce((sum, item) => sum + item.count, 0);
+    const hamiltonPcts = computeHamiltonPercents(raw.map((r) => r.count));
     return raw.map((item, idx) => ({
       ...item,
       color: ACTION_SLICE_COLORS[idx % ACTION_SLICE_COLORS.length],
-      pct: total > 0 ? Math.round((item.count / total) * 100) : 0,
+      pct: hamiltonPcts[idx],
       exactShare: total > 0 ? item.count / total : 0,
     }));
   }, [stats]);
@@ -834,38 +869,6 @@ export function StatsDashboardClient() {
           </div>
         </section>
       </div>
-
-      {/* Privacy-First Analytics Guarantee (with Signal Orange Animated Icon) */}
-      <section className="kova-stat-card group mt-6 flex flex-col gap-4 rounded-2xl border border-[#232326] bg-[#121214] p-6 transition-colors hover:border-[#FA7029]/35 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3.5">
-          <AnimatedOrangeShieldIcon />
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-[#F5F5F7]">
-              Privacy-first analytics guarantee
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#8E8E93]">
-              Kova tracks aggregate protocol health and cookie-free page traffic
-              only. Connected wallet counts use one-way{" "}
-              <code className="landing-mono text-[#FA7029]/90">
-                keccak256(address)
-              </code>{" "}
-              hashes, while individual balances, weights, and transfers remain
-              encrypted under Zama FHEVM.
-            </p>
-          </div>
-        </div>
-        {stats && (
-          <a
-            href={`https://testnet.bscscan.com/address/${stats.vaultAddress}`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#262629] bg-[#0B0B0C] px-4 py-2 landing-mono text-[11.5px] text-[#F5F5F7] transition-colors hover:border-[#FA7029]/45 hover:text-[#FA7029]"
-          >
-            <span>Verify on BscScan</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </a>
-        )}
-      </section>
     </main>
   );
 }
